@@ -197,6 +197,7 @@
   transform: translateX(5px);
 }
 
+
 /* --- placeholders and skeletons ----------------------------------------- */
 
 .g-ph {
@@ -599,7 +600,18 @@
 .g-lb-figure {
   padding: 0 58px;
 }
+/* Fix spacing below floating navbar */
+.gpage {
+    position: relative;
+    padding-top: 120px;
+}
 
+/* Breadcrumb positioning */
+.g-crumb {
+    position: relative;
+    z-index: 2;
+    margin-bottom: 28px;
+}
 /* --- responsive ---------------------------------------------------------- */
 
 @media (max-width: 980px) {
@@ -611,6 +623,16 @@
     grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
     gap: 20px;
   }
+}
+
+@media (max-width: 768px) {
+    .gpage {
+        padding-top: 100px;
+    }
+
+    .g-crumb {
+        margin-bottom: 20px;
+    }
 }
 
 @media (max-width: 640px) {
