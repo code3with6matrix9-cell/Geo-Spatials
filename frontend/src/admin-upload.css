@@ -1,0 +1,15 @@
+.admin-upload-wrap { max-width: 900px; }
+.admin-upload-card { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 18px; padding: 28px; display: grid; gap: 16px; }
+.admin-upload-card h2 { margin: 0; font-size: 1.1rem; }
+.admin-upload-card p { margin: 0; opacity: .78; }
+.admin-upload-card label { display: grid; gap: 8px; font-weight: 600; }
+.admin-upload-card input { width: 100%; min-height: 44px; border: 1px solid rgba(255,255,255,.2); border-radius: 9px; padding: 10px 12px; color: inherit; background: rgba(0,0,0,.18); }
+.admin-upload-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+.admin-upload-card hr { width: 100%; border: 0; border-top: 1px solid rgba(255,255,255,.14); }
+.admin-upload-hint, .admin-upload-note { font-size: .9rem; opacity: .8; }
+.admin-sync-button { justify-self: start; }
+.admin-message { padding: 12px 14px; border-radius: 9px; }
+.admin-message.success { background: rgba(22,163,74,.14); }
+.admin-message.error { background: rgba(220,38,38,.14); }
+.admin-upload-note { margin-top: 18px; padding: 16px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; }
+@media (max-width: 640px) { .admin-upload-grid { grid-template-columns: 1fr; } .admin-upload-card { padding: 18px; } }

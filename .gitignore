@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+node_modules/
+dist/
+target/
+.idea/
+.vscode/
+
+DEPLOYMENT_GUIDE.md
