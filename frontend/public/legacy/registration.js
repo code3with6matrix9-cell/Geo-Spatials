@@ -105,8 +105,8 @@
         ],
       ],
     },
-    expert: {
-      label: "Expert",
+    Individual Trainner: {
+      label: "Individual Trainer",
       summary:
         "Trainer or industry practitioner who wants to teach and publish.",
       endpoint: "experts",
