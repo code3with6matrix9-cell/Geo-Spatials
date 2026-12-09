@@ -105,12 +105,12 @@
         ],
       ],
     },
-    individual Trainer: {
+    expert: {
       label: "Individual Trainer",
       summary:
         "Trainer or industry practitioner who wants to teach and publish.",
-      endpoint: "individual trainer",
-      title: "Register as an TRAINER",
+      endpoint: "expert",
+      title: "Register as an expert",
       groups: [
         [
           "About you",
