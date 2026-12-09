@@ -106,7 +106,7 @@
       ],
     },
     expert: {
-      label: "Individual Trainer",
+      label: "Individual Trainers",
       summary:
         "Trainer or industry practitioner who wants to teach and publish.",
       endpoint: "expert",
@@ -167,7 +167,7 @@
       ],
     },
     partner: {
-      label: "Partner",
+      label: "Training Partner Organisations",
       summary:
         "Company, institution or agency that wants to hire or collaborate.",
       endpoint: "partners",
@@ -259,7 +259,7 @@
     },
   };
   roleDefs.organisation = {
-    label: "Organisation",
+    label: "Academia",
     summary:
       "College, university or institute partnering with GEOSPATIALS.",
     endpoint: "organisations",
