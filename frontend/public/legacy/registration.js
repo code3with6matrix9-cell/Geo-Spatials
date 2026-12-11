@@ -496,7 +496,12 @@
               .join("") +
             "</fieldset>";
         } else if (type === "chips") {
-          let opts = options === "tech" ? tech : options;
+          let opts =
+  options === "tech"
+    ? key === "learner"
+      ? tech.filter((o) => !o.startsWith("DIGITAL_TWINS|"))
+      : tech
+    : options;
           html +=
             '<div class="reg-chips" data-chip-group="' +
             name +
