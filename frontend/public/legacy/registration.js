@@ -109,7 +109,7 @@
       label: "Individual Trainers",
       summary:
         "Trainer or industry practitioner who wants to teach and publish.",
-      @PostMapping("/experts")
+      endpoint: "experts",
       title: "Register as an expert",
       groups: [
         [
