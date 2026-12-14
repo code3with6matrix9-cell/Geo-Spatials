@@ -3,7 +3,7 @@
 (function () {
   const API_BASE = (
   window.GEOSPATIALS_API_BASE ||
-  "http://localhost:8080"
+  "https://api.geospatials.org"
 ).replace(/\/$/, "");
   const modal = document.getElementById("reg-modal"),
     body = document.getElementById("reg-body"),
