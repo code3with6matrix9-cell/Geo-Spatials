@@ -12,6 +12,7 @@ const NAV_LINKS = [
   { label: "Academia", href: "/#institutions" },
   { label: "Contact", href: "/#contact" },
   { label: "Gallery", href: "/gallery" },
+  { label: "Map", href: "/map" },
 ];
 
 export default function SiteNav({ active } = {}) {
@@ -22,7 +23,9 @@ export default function SiteNav({ active } = {}) {
     setOpen(false);
   }, [pathname]);
 
-  const isActive = (href) => href === "/gallery" && active === "gallery";
+  const isActive = (href) =>
+    (href === "/gallery" && active === "gallery")
+    || (href === "/map" && active === "map");
 
   const handleRegister = (event) => {
     setOpen(false);

@@ -4,6 +4,7 @@
 .admin-upload-card p { margin: 0; opacity: .78; }
 .admin-upload-card label { display: grid; gap: 8px; font-weight: 600; }
 .admin-upload-card input { width: 100%; min-height: 44px; border: 1px solid rgba(255,255,255,.2); border-radius: 9px; padding: 10px 12px; color: inherit; background: rgba(0,0,0,.18); }
+.admin-upload-card fieldset { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .admin-upload-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
 .admin-upload-card hr { width: 100%; border: 0; border-top: 1px solid rgba(255,255,255,.14); }
 .admin-upload-hint, .admin-upload-note { font-size: .9rem; opacity: .8; }

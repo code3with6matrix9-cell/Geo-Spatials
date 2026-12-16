@@ -124,6 +124,7 @@ export function matchRoute(pathname) {
 
   if (path === "/") return { name: "home" };
   if (path === "/gallery") return { name: "gallery" };
+  if (path === "/map") return { name: "map" };
   if (path === "/admin/upload") return { name: "admin-upload" };
 
   const eventMatch = path.match(/^\/gallery\/([^/]+)$/);

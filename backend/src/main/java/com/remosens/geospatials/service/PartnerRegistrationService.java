@@ -26,7 +26,7 @@ public class PartnerRegistrationService {
             throw new DuplicateRegistrationException(RegistrantRole.PARTNER, email);
         }
         Partner saved = repository.save(RegistrationMapper.toEntity(request));
-        log.info("New {} registration saved, id={}", RegistrantRole.PARTNER.label(), saved.getId());
+        log.info("New {} registration saved", RegistrantRole.PARTNER.label());
         return RegistrationMapper.toResponse(saved, RegistrantRole.PARTNER);
     }
 }

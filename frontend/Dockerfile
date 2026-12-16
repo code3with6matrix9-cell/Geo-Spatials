@@ -11,6 +11,9 @@ COPY . .
 ARG VITE_API_BASE_URL
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 
+ARG VITE_MAP_STYLE_URL
+ENV VITE_MAP_STYLE_URL=${VITE_MAP_STYLE_URL}
+
 RUN npm run build
 
 # Serve the static Vite build with Nginx

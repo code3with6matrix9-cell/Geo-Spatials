@@ -26,7 +26,7 @@ public class ExpertRegistrationService {
             throw new DuplicateRegistrationException(RegistrantRole.EXPERT, email);
         }
         Expert saved = repository.save(RegistrationMapper.toEntity(request));
-        log.info("New {} registration saved, id={}", RegistrantRole.EXPERT.label(), saved.getId());
+        log.info("New {} registration saved", RegistrantRole.EXPERT.label());
         return RegistrationMapper.toResponse(saved, RegistrantRole.EXPERT);
     }
 }

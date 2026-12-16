@@ -26,7 +26,7 @@ public class LearnerRegistrationService {
             throw new DuplicateRegistrationException(RegistrantRole.LEARNER, email);
         }
         Learner saved = repository.save(RegistrationMapper.toEntity(request));
-        log.info("New {} registration saved, id={}", RegistrantRole.LEARNER.label(), saved.getId());
+        log.info("New {} registration saved", RegistrantRole.LEARNER.label());
         return RegistrationMapper.toResponse(saved, RegistrantRole.LEARNER);
     }
 }

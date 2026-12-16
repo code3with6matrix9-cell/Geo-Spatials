@@ -93,11 +93,7 @@ public final class RegistrationMapper {
             }
         }
         return new RegistrationResponse(
-                e.getId(),
                 role,
-                e.getFullName(),
-                e.getEmail(),
-                e.isNotifyOnLaunch(),
                 e.getCreatedAt() != null ? e.getCreatedAt() : Instant.now(),
                 message.toString());
     }

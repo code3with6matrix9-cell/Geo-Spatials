@@ -1,6 +1,8 @@
 {
   "rewrites": [
     { "source": "/gallery", "destination": "/index.html" },
-    { "source": "/gallery/:path*", "destination": "/index.html" }
+    { "source": "/gallery/:path*", "destination": "/index.html" },
+    { "source": "/map", "destination": "/index.html" },
+    { "source": "/admin/upload", "destination": "/index.html" }
   ]
 }

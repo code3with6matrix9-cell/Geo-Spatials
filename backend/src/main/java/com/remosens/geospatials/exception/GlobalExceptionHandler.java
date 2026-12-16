@@ -3,6 +3,7 @@ package com.remosens.geospatials.exception;
 import com.remosens.geospatials.dto.ApiError;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -12,6 +13,7 @@ import org.springframework.lang.Nullable;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
@@ -31,9 +33,90 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
         return respond(
                 HttpStatus.CONFLICT,
+                "A registration with these details already exists.",
+                request,
+                Map.of("email", "A registration with these details already exists.")
+        );
+    }
+
+    @ExceptionHandler(InvalidConsentTokenException.class)
+    public ResponseEntity<ApiError> handleInvalidConsentToken(
+            InvalidConsentTokenException ex,
+            WebRequest request) {
+
+        return respond(
+                HttpStatus.GONE,
                 ex.getMessage(),
                 request,
-                Map.of("email", ex.getMessage())
+                Collections.emptyMap()
+        );
+    }
+
+    @ExceptionHandler(ConsentDeliveryNotConfiguredException.class)
+    public ResponseEntity<ApiError> handleConsentDeliveryNotConfigured(
+            ConsentDeliveryNotConfiguredException ex,
+            WebRequest request) {
+
+        return respond(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                ex.getMessage(),
+                request,
+                Collections.emptyMap()
+        );
+    }
+
+    @ExceptionHandler(ConsentDeliveryException.class)
+    public ResponseEntity<ApiError> handleConsentDelivery(
+            ConsentDeliveryException ex,
+            WebRequest request) {
+
+        log.warn("Consent-link email delivery failed without exposing token or recipient");
+        return respond(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "The consent email could not be delivered. No link was returned to the administrator.",
+                request,
+                Collections.emptyMap()
+        );
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiError> handleAuthentication(
+            AuthenticationException ex,
+            WebRequest request) {
+
+        // Authentication failures are deliberately generic: do not reveal whether the
+        // username exists or which credential was wrong.
+        return respond(
+                HttpStatus.UNAUTHORIZED,
+                "Administrator authentication failed.",
+                request,
+                Collections.emptyMap()
+        );
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiError> handleIllegalArgument(
+            IllegalArgumentException ex,
+            WebRequest request) {
+
+        return respond(
+                HttpStatus.BAD_REQUEST,
+                "The request contains invalid data. Please check your input.",
+                request,
+                Collections.emptyMap()
+        );
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ApiError> handleIllegalState(
+            IllegalStateException ex,
+            WebRequest request) {
+
+        return respond(
+                HttpStatus.CONFLICT,
+                "The requested operation conflicts with the current state.",
+                request,
+                Collections.emptyMap()
         );
     }
 
@@ -42,19 +125,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             DataIntegrityViolationException ex,
             WebRequest request) {
 
-        log.warn(
-                "Data integrity violation: {}",
-                ex.getMostSpecificCause().getMessage()
-        );
+        log.warn("Data integrity violation on {} {}", method(request), path(request));
 
         return respond(
                 HttpStatus.CONFLICT,
-                "This email is already registered. Use a different email or wait for our launch message.",
+                "The request conflicts with existing data.",
                 request,
-                Map.of(
-                        "email",
-                        "This email is already registered"
-                )
+                Collections.emptyMap()
         );
     }
 
@@ -63,7 +140,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             Exception ex,
             WebRequest request) {
 
-        log.error("Unhandled exception", ex);
+        log.error("Unhandled request failure: type={} method={} path={}",
+                ex.getClass().getName(), method(request), path(request));
 
         return respond(
                 HttpStatus.INTERNAL_SERVER_ERROR,
@@ -86,9 +164,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .getFieldErrors()
                 .forEach(error -> fieldErrors.putIfAbsent(
                         topLevelField(error.getField()),
-                        error.getDefaultMessage() != null
-                                ? error.getDefaultMessage()
-                                : "Invalid value"
+                        "Invalid value"
                 ));
 
         ApiError body = ApiError.of(
@@ -112,8 +188,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpHeaders headers,
             HttpStatusCode status,
             WebRequest request) {
-
-        log.debug("Invalid or unreadable request body", ex);
 
         ApiError body = ApiError.of(
                 HttpStatus.BAD_REQUEST.value(),
@@ -179,7 +253,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static String path(WebRequest request) {
         if (request instanceof ServletWebRequest servletWebRequest) {
-            return servletWebRequest.getRequest().getRequestURI();
+            Object pattern = servletWebRequest.getRequest()
+                    .getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+            return pattern instanceof String safePattern ? safePattern : "/";
+        }
+
+        return "";
+    }
+
+    private static String method(WebRequest request) {
+        if (request instanceof ServletWebRequest servletWebRequest) {
+            return servletWebRequest.getRequest().getMethod();
         }
 
         return "";

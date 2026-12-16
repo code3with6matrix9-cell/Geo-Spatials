@@ -11,12 +11,19 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      # Keep update for the first migration. Move to Flyway + validate after schema review.
-      ddl-auto: ${DDL_AUTO:update}
+      # V2-V6 represent the current entity schema; existing databases must be rehearsed before deployment.
+      ddl-auto: ${DDL_AUTO:validate}
     properties:
       hibernate:
         jdbc:
           time_zone: UTC
+
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    baseline-on-migrate: ${FLYWAY_BASELINE_ON_MIGRATE:false}
+    baseline-version: ${FLYWAY_BASELINE_VERSION:1}
+    baseline-description: ${FLYWAY_BASELINE_DESCRIPTION:existing schema}
+    validate-on-migrate: ${FLYWAY_VALIDATE_ON_MIGRATE:true}
 
   servlet:
     multipart:
@@ -26,7 +33,19 @@ spring:
 server:
   port: ${PORT:8080}
   shutdown: graceful
-  forward-headers-strategy: framework
+  # Keep getRemoteAddr() bound to the socket peer so X-Forwarded-For is trusted
+  # only by ClientIpResolver after exact MAP_TRUSTED_PROXIES matching.
+  forward-headers-strategy: none
+  servlet:
+    session:
+      timeout: ${SESSION_TIMEOUT:30m}
+      tracking-modes: cookie
+      cookie:
+        name: ${SESSION_COOKIE_NAME:GEOSPATIALS_SESSION}
+        http-only: ${SESSION_COOKIE_HTTP_ONLY:true}
+        # Set to true on every HTTPS deployment. Local HTTP development may use false.
+        secure: ${SESSION_COOKIE_SECURE:false}
+        same-site: ${SESSION_COOKIE_SAME_SITE:lax}
 
 spring.lifecycle:
   timeout-per-shutdown-phase: 30s
@@ -51,3 +70,38 @@ app:
     admin:
       username: ${ADMIN_USERNAME:admin}
       password: ${ADMIN_PASSWORD:local-only-change-this-password}
+  map:
+    cache:
+      # Short-lived cache for already-suppressed public DTOs.
+      ttl-seconds: ${MAP_CACHE_TTL_SECONDS:60}
+    rate-limit:
+      per-minute: ${MAP_RATE_LIMIT_PER_MINUTE:60}
+      per-hour: ${MAP_RATE_LIMIT_PER_HOUR:600}
+      # Comma-separated exact proxy IPs or CIDRs. Empty means X-Forwarded-For is ignored.
+      trusted-proxies: ${MAP_TRUSTED_PROXIES:}
+    consent-links:
+      # Email delivery is disabled unless a real provider is configured.
+      email-enabled: ${CONSENT_EMAIL_ENABLED:false}
+      # Non-production escape hatch: return the raw token once to the authenticated admin.
+      allow-manual-delivery: ${CONSENT_ALLOW_MANUAL_DELIVERY:false}
+      public-base-url: ${CONSENT_PUBLIC_BASE_URL:}
+      from-address: ${CONSENT_EMAIL_FROM:}
+      subject: ${CONSENT_EMAIL_SUBJECT:Your GEOSPATIALS community-map consent link}
+    demo-data:
+      # Never enable in production. Seeds synthetic consenting members for local demos.
+      enabled: ${MAP_DEMO_DATA_ENABLED:false}
+    import:
+      # Optional: import a local GeoJSON boundary artifact on startup.
+      enabled: ${GEO_IMPORT_ENABLED:false}
+      max-file-bytes: ${GEO_IMPORT_MAX_FILE_BYTES:26214400}
+      max-features: ${GEO_IMPORT_MAX_FEATURES:10000}
+      file: ${GEO_IMPORT_FILE:}
+      provider: ${GEO_IMPORT_PROVIDER:geoBoundaries}
+      dataset: ${GEO_IMPORT_DATASET:IND-ADM1}
+      version: ${GEO_IMPORT_VERSION:unknown}
+      country-iso2: ${GEO_IMPORT_COUNTRY_ISO2:IN}
+      checksum-sha256: ${GEO_IMPORT_CHECKSUM:}
+      license-id: ${GEO_IMPORT_LICENSE_ID:}
+      license-url: ${GEO_IMPORT_LICENSE_URL:}
+      attribution: ${GEO_IMPORT_ATTRIBUTION:}
+      artifact-url: ${GEO_IMPORT_ARTIFACT_URL:}

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import legacyMarkup from "./legacyMarkup.html?raw";
 import registrationModalMarkup from "./registrationModal.html?raw";
 import { RouterProvider, matchRoute, useRoute } from "./lib/router.jsx";
@@ -12,6 +12,9 @@ import "./partnerSection.css";
 import "./registrationSection.css";
 import "./gallery.css";
 import "./admin-upload.css";
+import "./map.css";
+
+const MapPage = lazy(() => import("./pages/MapPage.jsx"));
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ||
@@ -120,6 +123,11 @@ function Site() {
 
       {route.name === "gallery" && <GalleryPage />}
       {route.name === "event" && <EventGalleryPage slug={route.slug} />}
+      {route.name === "map" && (
+        <Suspense fallback={<main className="mpage"><div className="wrap"><p role="status">Loading Community Map…</p></div></main>}>
+          <MapPage />
+        </Suspense>
+      )}
       {route.name === "admin-upload" && <AdminUploadPage />}
       {route.name === "not-found" && <NotFoundPage />}
     </>

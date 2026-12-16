@@ -26,7 +26,7 @@ public class OrganisationRegistrationService {
             throw new DuplicateRegistrationException(RegistrantRole.ORGANISATION, email);
         }
         Organisation saved = repository.save(RegistrationMapper.toEntity(request));
-        log.info("New {} registration saved, id={}", RegistrantRole.ORGANISATION.label(), saved.getId());
+        log.info("New {} registration saved", RegistrantRole.ORGANISATION.label());
         return RegistrationMapper.toResponse(saved, RegistrantRole.ORGANISATION);
     }
 }
