@@ -42,6 +42,22 @@ cd frontend && npm test
 cd frontend && npm run build
 ```
 
+Backend Testcontainers tests require Docker. With Docker Desktop or Colima:
+
+```bash
+cd backend && ./scripts/test-with-testcontainers.sh -B test
+```
+
+To run a local PostgreSQL 18 database for application development:
+
+```bash
+docker compose up -d postgres
+```
+
+The database is available on `localhost:5432` with database/user/password
+`geospatials`. This Compose database is for local development; Testcontainers
+creates isolated throwaway PostgreSQL databases for tests.
+
 The map is **not production-ready**. Dataset licensing and provenance approval,
 existing-database schema inventory and migration rehearsal, approved SMTP
 configuration if consent email is required, deployment-specific session/CORS/
