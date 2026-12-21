@@ -10,15 +10,16 @@
         <a href="#home" aria-label="GEOSPATIALS home">
           <img src="/updated_image.png" alt="GEOSPATIALS" />
         </a>
-        <div class="links" id="nl">
+        <div class="links" id="nl" aria-label="Main navigation">
           <a href="#about">About</a><a href="#info">Information</a>
           <a href="#tech">Technologies</a><a href="#who">Who can join</a>
           <a href="#package">Package</a><a href="#institutions">Academia</a>
           <a href="#contact">Contact</a><a href="/gallery">Gallery</a><a href="/map">Map</a>
+          <a href="#register" class="mobile-register" data-open-register>Register ↗</a>
         </div>
         <div style="display: flex; gap: 8px; align-items: center">
           <a class="btn sm" href="#register" data-open-register>Register ↗</a
-          ><button class="mt" id="mt" aria-expanded="false" aria-label="Menu">
+          ><button class="mt" id="mt" type="button" aria-expanded="false" aria-controls="nl" aria-label="Open menu">
             Menu ☰
           </button>
         </div>

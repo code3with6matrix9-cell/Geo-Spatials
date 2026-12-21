@@ -401,14 +401,36 @@
           ART[a.dataset.art]() +
           "</svg>";
       });
-      var nl = document.getElementById("nl"),
-        mt = document.getElementById("mt");
-      mt.onclick = function () {
-        mt.setAttribute("aria-expanded", nl.classList.toggle("open"));
-      };
-      nl.onclick = function () {
-        nl.classList.remove("open");
-      };
+      // Mobile navigation is managed with explicit listeners and a single
+      // source of truth for the expanded state.
+      var nl = document.getElementById("nl");
+      var mt = document.getElementById("mt");
+      if (nl && mt && !mt.dataset.menuReady) {
+        mt.dataset.menuReady = "true";
+        var setMenuOpen = function (isOpen) {
+          nl.classList.toggle("open", isOpen);
+          mt.setAttribute("aria-expanded", String(isOpen));
+          mt.setAttribute("aria-label", isOpen ? "Close menu" : "Open menu");
+          mt.textContent = isOpen ? "Close ✕" : "Menu ☰";
+        };
+        mt.addEventListener("click", function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          setMenuOpen(!nl.classList.contains("open"));
+        });
+        nl.addEventListener("click", function (event) {
+          if (event.target.closest("a")) setMenuOpen(false);
+        });
+        document.addEventListener("click", function (event) {
+          if (!nl.contains(event.target) && !mt.contains(event.target)) {
+            setMenuOpen(false);
+          }
+        });
+        document.addEventListener("keydown", function (event) {
+          if (event.key === "Escape") setMenuOpen(false);
+        });
+        setMenuOpen(false);
+      }
       var PIL = [
         [
           "▣",
