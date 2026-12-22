@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef } from "react";
 import legacyMarkup from "./legacyMarkup.html?raw";
 import registrationModalMarkup from "./registrationModal.html?raw";
 import { RouterProvider, matchRoute, useRoute } from "./lib/router.jsx";
+import CurvedMenu from "./components/ui/CurvedMenu.jsx";
 import GalleryPage from "./pages/GalleryPage.jsx";
 import EventGalleryPage from "./pages/EventGalleryPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
@@ -108,6 +109,7 @@ function Site() {
 
   return (
     <>
+      <CurvedMenu />
       <div
         id="legacy-home"
         ref={contentRef}
