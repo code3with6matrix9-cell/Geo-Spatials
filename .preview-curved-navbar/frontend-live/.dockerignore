@@ -1,8 +1,0 @@
-node_modules/
-dist/
-.verify-build/
-.git/
-.env
-.env.*
-!.env.example
-.DS_Store
