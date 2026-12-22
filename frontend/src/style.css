@@ -3982,15 +3982,6 @@ section {
   object-position: 68% center
 }
 
-.earth-scene video,
-.earth-scene .hero-animation {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 68% center
-}
-
 .earth-scene svg {
   display: block;
   width: 100%;
