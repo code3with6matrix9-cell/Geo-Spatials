@@ -130,7 +130,7 @@ export default function MapPage() {
         style: DEFAULT_MAP_STYLE,
         center: [78.9629, 20.5937],
         zoom: 3.5,
-        attributionControl: true,
+        attributionControl: false,
         dragRotate: false,
         touchPitch: false,
         renderWorldCopies: false,
