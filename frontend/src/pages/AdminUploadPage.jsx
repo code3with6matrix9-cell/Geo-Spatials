@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import SiteNav from "../components/SiteNav.jsx";
 import SiteFooter from "../components/SiteFooter.jsx";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8080").replace(/\/$/, "");
@@ -124,7 +123,6 @@ export default function AdminUploadPage() {
 
   return (
     <>
-      <SiteNav active="gallery" />
       <main className="gpage admin-upload-page">
         <div className="wrap admin-upload-wrap">
           <header className="g-head">

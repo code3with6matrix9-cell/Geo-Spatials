@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import SiteNav from "../components/SiteNav.jsx";
 import SiteFooter from "../components/SiteFooter.jsx";
 import StorageImage, { ImagePlaceholder } from "../components/StorageImage.jsx";
 import StateBlock from "../components/StateBlock.jsx";
@@ -126,8 +125,6 @@ export default function GalleryPage() {
         <u className="sd c" />
         <u className="sd d" />
       </div>
-
-      <SiteNav active="gallery" />
 
       <main className="gpage">
         <div className="wrap">

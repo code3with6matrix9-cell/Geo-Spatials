@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import SiteNav from "../components/SiteNav.jsx";
 import SiteFooter from "../components/SiteFooter.jsx";
 import StorageImage from "../components/StorageImage.jsx";
 import Lightbox from "../components/Lightbox.jsx";
@@ -124,8 +123,6 @@ export default function EventGalleryPage({ slug }) {
         <u className="sd c" />
         <u className="sd d" />
       </div>
-
-      <SiteNav active="gallery" />
 
       <main className="gpage">
         <div className="wrap">

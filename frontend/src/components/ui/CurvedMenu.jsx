@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { useRoute } from "../../lib/router.jsx";
 import "./curved-menu.css";
 
 const navItems = [
-  { heading: "About", href: "#about", subheading: "Discover the platform" },
-  { heading: "Information", href: "#info", subheading: "Learn about the platform" },
-  { heading: "Technologies", href: "#tech", subheading: "Explore geospatial technologies" },
-  { heading: "Who can join", href: "#who", subheading: "Learners, experts and partners" },
-  { heading: "Package", href: "#package", subheading: "Explore our offerings" },
-  { heading: "Academia", href: "#institutions", subheading: "Connect with academia" },
-  { heading: "Contact", href: "#contact", subheading: "Get in touch" },
+  { heading: "About", href: "/#about", subheading: "Discover the platform" },
+  { heading: "Information", href: "/#info", subheading: "Learn about the platform" },
+  { heading: "Technologies", href: "/#tech", subheading: "Explore geospatial technologies" },
+  { heading: "Who can join", href: "/#who", subheading: "Learners, experts and partners" },
+  { heading: "Package", href: "/#package", subheading: "Explore our offerings" },
+  { heading: "Academia", href: "/#institutions", subheading: "Connect with academia" },
+  { heading: "Contact", href: "/#contact", subheading: "Get in touch" },
   { heading: "Gallery", href: "/gallery", subheading: "Events and community" },
   { heading: "Map", href: "/map", subheading: "Explore the geospatial community" },
 ];
@@ -76,6 +77,8 @@ function MenuItem({ item, index, onNavigate }) {
 
 export default function CurvedMenu() {
   const [isOpen, setIsOpen] = useState(false);
+  const { pathname } = useRoute();
+  const onLightRoute = pathname !== "/";
 
   useEffect(() => {
     const closeOnEscape = (event) => {
@@ -91,7 +94,7 @@ export default function CurvedMenu() {
     <>
       <button
         type="button"
-        className={`gs-curved-toggle ${isOpen ? "is-open" : ""}`}
+        className={`gs-curved-toggle ${onLightRoute ? "gs-curved-toggle-on-light" : ""} ${isOpen ? "is-open" : ""}`}
         aria-label={isOpen ? "Close navigation menu" : "Open navigation menu"}
         aria-expanded={isOpen}
         onClick={() => setIsOpen((open) => !open)}
@@ -124,7 +127,7 @@ export default function CurvedMenu() {
                     <MenuItem key={item.href} item={item} index={index} onNavigate={closeMenu} />
                   ))}
                 </nav>
-                <a className="gs-curved-register" href="#register" data-open-register onClick={closeMenu}>
+                <a className="gs-curved-register" href="/#register" data-open-register onClick={closeMenu}>
                   Register <span>↗</span>
                 </a>
                 <div className="gs-curved-footer">

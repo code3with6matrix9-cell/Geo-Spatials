@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import SiteNav from "../components/SiteNav.jsx";
 import SiteFooter from "../components/SiteFooter.jsx";
 
 /** Rendered for any path the site does not serve (SPA fallback). */
@@ -19,8 +18,6 @@ export default function NotFoundPage() {
         <u className="sd c" />
         <u className="sd d" />
       </div>
-
-      <SiteNav />
 
       <main className="gpage">
         <div className="wrap">

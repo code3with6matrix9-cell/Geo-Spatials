@@ -1,5 +1,7 @@
 .gs-curved-toggle{position:fixed;right:24px;top:22px;z-index:10020;width:54px;height:54px;border:1px solid rgba(255,255,255,.28);border-radius:50%;background:rgba(255,255,255,.18);backdrop-filter:blur(16px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;box-shadow:0 8px 28px rgba(8,34,55,.16);transition:background .25s,transform .25s}
 .gs-curved-toggle:hover{transform:scale(1.04);background:rgba(255,255,255,.28)}
+.gs-curved-toggle.gs-curved-toggle-on-light{background:rgba(7,21,34,.78);border-color:rgba(255,255,255,.42)}
+.gs-curved-toggle.gs-curved-toggle-on-light:hover{background:rgba(7,21,34,.92)}
 .gs-curved-toggle span{width:22px;height:2px;background:#fff;border-radius:4px;transition:transform .3s,opacity .2s}
 .gs-curved-toggle.is-open span:first-child{transform:translateY(7px) rotate(45deg)}
 .gs-curved-toggle.is-open span:nth-child(2){opacity:0}
