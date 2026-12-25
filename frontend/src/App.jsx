@@ -42,9 +42,15 @@ function Site() {
   const { pathname, hash, homeScroll } = useRoute();
   const route = matchRoute(pathname);
   const contentRef = useRef(null);
+  const registrationReadyRef = useRef(null);
 
   useEffect(() => {
     window.GEOSPATIALS_API_BASE = API_BASE_URL.replace(/\/$/, "");
+
+    if (window.__geospatialsRegistrationInitialized) {
+      registrationReadyRef.current = Promise.resolve();
+      return;
+    }
 
     const loadClassicScript = (src) =>
       new Promise((resolve, reject) => {
@@ -56,17 +62,32 @@ function Site() {
         document.body.appendChild(script);
       });
 
-    loadClassicScript("/legacy/registration.js").catch((error) =>
-      console.error("GEOSPATIALS registration initialization failed:", error),
-    );
+    registrationReadyRef.current = loadClassicScript("/legacy/registration.js").catch((error) => {
+      console.error("GEOSPATIALS registration initialization failed:", error);
+    });
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     const script = document.createElement("script");
     script.src = `/legacy/site.js?v=${encodeURIComponent(pathname)}`;
     script.async = false;
+
+    const enhanceAfterLoad = async () => {
+      await registrationReadyRef.current;
+      if (!cancelled && typeof window.GEOSPATIALS_ENHANCE_MEDIA === "function") {
+        window.GEOSPATIALS_ENHANCE_MEDIA();
+      }
+    };
+
+    script.onload = enhanceAfterLoad;
     script.onerror = () => console.error("GEOSPATIALS legacy script failed to load");
     document.body.appendChild(script);
+
+    return () => {
+      cancelled = true;
+      script.remove();
+    };
   }, [pathname]);
 
   // Route changes: restore the visitor's position when returning home, scroll
@@ -98,21 +119,21 @@ function Site() {
 
   useEffect(() => {
     const titles = {
-      technologies: "GEOSPATIAlS | Technologies",
-      academia: "GEOSPATIAlS | Academia",
-      contact: "GEOSPATIAlS | Contact",
-      gallery: "GEOSPATIAlS | Gallery",
-      map: "GEOSPATIAlS | Community Map",
+      technologies: "GEOSPATIALS | Technologies",
+      academia: "GEOSPATIALS | Academia",
+      contact: "GEOSPATIALS | Contact",
+      gallery: "GEOSPATIALS | Gallery",
+      map: "GEOSPATIALS | Community Map",
     };
     if (titles[route.name]) document.title = titles[route.name];
 
     const descriptions = {
-      home: "GEOSPATIAlS connects learners, experts and industry across geospatial education and careers.",
+      home: "GEOSPATIALS connects learners, experts and industry across geospatial education and careers.",
       technologies: "Explore geospatial technologies, GIS, remote sensing, drones, LiDAR and GeoAI.",
-      academia: "Discover GEOSPATIAlS academic partnerships, labs, accreditation and academic credits.",
-      contact: "Contact GEOSPATIAlS about programs, partnerships, registration and expert opportunities.",
-      gallery: "Browse GEOSPATIAlS events and community galleries.",
-      map: "Explore the GEOSPATIAlS Community Map.",
+      academia: "Discover GEOSPATIALS academic partnerships, labs, accreditation and academic credits.",
+      contact: "Contact GEOSPATIALS about programs, partnerships, registration and expert opportunities.",
+      gallery: "Browse GEOSPATIALS events and community galleries.",
+      map: "Explore the GEOSPATIALS Community Map.",
     };
     let meta = document.querySelector('meta[name="description"]');
     if (!meta) {

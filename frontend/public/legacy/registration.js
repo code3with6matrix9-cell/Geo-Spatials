@@ -1,6 +1,14 @@
 
 /* Modern registration experience, based on the supplied React frontend's role-first flow and API contract. */
 (function () {
+  if (window.__geospatialsRegistrationInitialized) {
+    if (typeof window.GEOSPATIALS_ENHANCE_MEDIA === "function") {
+      window.GEOSPATIALS_ENHANCE_MEDIA();
+    }
+    return;
+  }
+  window.__geospatialsRegistrationInitialized = true;
+
   const API_BASE = (
   window.GEOSPATIALS_API_BASE ||
   "https://api.geospatials.org"
@@ -717,8 +725,11 @@
   body.addEventListener("click", (e) => {
     if (e.target.closest("#reg-done-close")) shut();
   });
-  document.querySelectorAll("[data-open-register]").forEach((a) =>
-    a.addEventListener("click", (e) => {
+  document.addEventListener(
+    "click",
+    (e) => {
+      const a = e.target instanceof Element ? e.target.closest("[data-open-register]") : null;
+      if (!a) return;
       e.preventDefault();
       let role = null;
       let requestedRole = (a.dataset.role || "").toLowerCase();
@@ -731,7 +742,8 @@
       else if (requestedRole === "learner" || label.includes("learner"))
         role = "learner";
       open(role);
-    }),
+    },
+    true,
   );
   // Replace vector placeholders with realistic, topic-matched imagery.
   const imgs = {
@@ -756,11 +768,6 @@
       alt: "Terrain and landscape mapping",
     },
   };
-  document.querySelectorAll("[data-art]").forEach((el) => {
-    let im = imgs[el.dataset.art] || imgs.sat;
-    el.innerHTML =
-      '<img loading="lazy" src="' + im.src + '" alt="' + im.alt + '">';
-  });
   const commitImgs = [
     [
       "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=80",
@@ -783,26 +790,10 @@
       "Industry collaboration",
     ],
     [
-      "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=900&q=80",
-      "Geospatial technology and trust",
+      "/images/quality.jpg",
+      "Quality by design",
     ],
   ];
-  // Correct URLs below use stable Unsplash image IDs; avoid relying on third-party page redirects.
-  commitImgs[0][0] =
-    "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=80";
-  commitImgs[3][0] =
-    "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=900&q=80";
-  commitImgs[5][0] = "/images/quality.jpg";
-  commitImgs[5][1] = "Quality by design";
-  document.querySelectorAll("#pil .tc").forEach((card, i) => {
-    let im = commitImgs[i];
-    if (!im) return;
-    let photo = document.createElement("div");
-    photo.className = "commit-photo";
-    photo.innerHTML =
-      '<img loading="lazy" src="' + im[0] + '" alt="' + im[1] + '">';
-    card.prepend(photo);
-  });
   const audienceImgs = [
     [
       "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=80",
@@ -817,8 +808,14 @@
       "Experts collaborating",
     ],
   ];
+  const contactImgs = [
+    "/images/getInTouch.jpg",
+    "/images/team.jpg",
+    "/images/linkedin_image_update.jpg",
+  ];
   const addRolePhotos = (selector, images) => {
     document.querySelectorAll(selector).forEach((card, index) => {
+      if (card.querySelector(".role-photo")) return;
       const image = images[index];
       if (!image) return;
       const photo = document.createElement("div");
@@ -828,31 +825,46 @@
       card.prepend(photo);
     });
   };
-  addRolePhotos("#about .roles3 .glass", audienceImgs);
-  addRolePhotos("#who .roles3 .glass", [
-    ["/images/learner.jpg", "Learner"],
-    ["/images/trainer.jpg", "Trainer"],
-    ["/images/partner.jpg", "Industry partner"],
-  ]);
-  const contactImgs = [
-    "/images/getInTouch.jpg",
-    "/images/team.jpg",
-    "/images/linkedin_image_update.jpg",
-  ];
-  document.querySelectorAll("#contact .ct .glass").forEach((card, i) => {
-    let photo = document.createElement("div");
-    photo.className = "contact-visual" + (i === 2 ? " linkedin-visual" : "");
-    photo.innerHTML =
-      '<img loading="lazy" src="' + contactImgs[i] + '" alt="">';
-    card.prepend(photo);
-  });
-  // Use a gentler scroll-led reveal, and remove cursor-driven camera movement that can feel disorienting.
-  document
-    .querySelectorAll(".rv")
-    .forEach((el, i) =>
-      el.style.setProperty(
-        "--reveal-delay",
-        Math.min(i % 4, 3) * 65 + "ms",
-      ),
-    );
+  const enhanceMedia = () => {
+    document.querySelectorAll("[data-art]").forEach((el) => {
+      let im = imgs[el.dataset.art] || imgs.sat;
+      el.innerHTML =
+        '<img loading="lazy" src="' + im.src + '" alt="' + im.alt + '">';
+    });
+    document.querySelectorAll("#pil .tc").forEach((card, i) => {
+      if (card.querySelector(".commit-photo")) return;
+      let im = commitImgs[i];
+      if (!im) return;
+      let photo = document.createElement("div");
+      photo.className = "commit-photo";
+      photo.innerHTML =
+        '<img loading="lazy" src="' + im[0] + '" alt="' + im[1] + '">';
+      card.prepend(photo);
+    });
+    addRolePhotos("#about .roles3 .glass", audienceImgs);
+    addRolePhotos("#who .roles3 .glass", [
+      ["/images/learner.jpg", "Learner"],
+      ["/images/trainer.jpg", "Trainer"],
+      ["/images/partner.jpg", "Industry partner"],
+    ]);
+    document.querySelectorAll("#contact .ct .glass").forEach((card, i) => {
+      if (card.querySelector(".contact-visual")) return;
+      let photo = document.createElement("div");
+      photo.className = "contact-visual" + (i === 2 ? " linkedin-visual" : "");
+      photo.innerHTML =
+        '<img loading="lazy" src="' + contactImgs[i] + '" alt="">';
+      card.prepend(photo);
+    });
+    // Use a gentler scroll-led reveal, and remove cursor-driven camera movement that can feel disorienting.
+    document
+      .querySelectorAll(".rv")
+      .forEach((el, i) =>
+        el.style.setProperty(
+          "--reveal-delay",
+          Math.min(i % 4, 3) * 65 + "ms",
+        ),
+      );
+  };
+  window.GEOSPATIALS_ENHANCE_MEDIA = enhanceMedia;
+  enhanceMedia();
 })();
