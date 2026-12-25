@@ -569,12 +569,18 @@
         sp.observe(s);
       });
       var fab = document.querySelector(".fab");
-      new IntersectionObserver(function (e) {
-        fab.classList.toggle("on", !e[0].isIntersecting);
-      }).observe(document.getElementById("home"));
-      new IntersectionObserver(function (e) {
-        fab.classList.toggle("register-visible", e[0].isIntersecting);
-      }).observe(document.getElementById("register"));
+      var homeTarget = document.getElementById("home");
+      var registerTarget = document.getElementById("register");
+      if (fab && homeTarget) {
+        new IntersectionObserver(function (e) {
+          fab.classList.toggle("on", !e[0].isIntersecting);
+        }).observe(homeTarget);
+      }
+      if (fab && registerTarget) {
+        new IntersectionObserver(function (e) {
+          fab.classList.toggle("register-visible", e[0].isIntersecting);
+        }).observe(registerTarget);
+      }
       document.addEventListener("pointermove", function (e) {
         var g = e.target.closest && e.target.closest(".glass");
         if (g) {

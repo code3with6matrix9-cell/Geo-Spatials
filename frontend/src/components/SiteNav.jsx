@@ -4,13 +4,10 @@ import { openRegistrationModal } from "../lib/registrationTrigger.js";
 
 /** Same links, order and wording as the legacy navigation bar. */
 const NAV_LINKS = [
-  { label: "About", href: "/#about" },
-  { label: "Information", href: "/#info" },
-  { label: "Technologies", href: "/#tech" },
-  { label: "Who can join", href: "/#who" },
-  { label: "Package", href: "/#package" },
-  { label: "Academia", href: "/#institutions" },
-  { label: "Contact", href: "/#contact" },
+  { label: "Home", href: "/" },
+  { label: "Technologies", href: "/technologies" },
+  { label: "Academia", href: "/academia" },
+  { label: "Contact", href: "/contact" },
   { label: "Gallery", href: "/gallery" },
   { label: "Map", href: "/map" },
 ];
@@ -24,8 +21,7 @@ export default function SiteNav({ active } = {}) {
   }, [pathname]);
 
   const isActive = (href) =>
-    (href === "/gallery" && active === "gallery")
-    || (href === "/map" && active === "map");
+    href === pathname || (href === "/gallery" && active === "gallery") || (href === "/map" && active === "map");
 
   const handleRegister = (event) => {
     setOpen(false);

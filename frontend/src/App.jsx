@@ -1,8 +1,11 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
-import legacyMarkup from "./legacyMarkup.html?raw";
 import registrationModalMarkup from "./registrationModal.html?raw";
 import { RouterProvider, matchRoute, useRoute } from "./lib/router.jsx";
 import CurvedMenu from "./components/ui/CurvedMenu.jsx";
+import HomePage from "./pages/HomePage.jsx";
+import TechnologiesPage from "./pages/TechnologiesPage.jsx";
+import AcademiaPage from "./pages/AcademiaPage.jsx";
+import ContactPage from "./pages/ContactPage.jsx";
 import GalleryPage from "./pages/GalleryPage.jsx";
 import EventGalleryPage from "./pages/EventGalleryPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
@@ -40,16 +43,8 @@ function Site() {
   const route = matchRoute(pathname);
   const contentRef = useRef(null);
 
-  // Legacy behaviour is preserved by keeping the classic markup mounted at all
-  // times and only hiding it on Gallery routes, so `site.js` and
-  // `registration.js` initialize exactly once and the registration modal stays
-  // usable from every page.
   useEffect(() => {
     window.GEOSPATIALS_API_BASE = API_BASE_URL.replace(/\/$/, "");
-
-    let siteScript;
-    let registrationScript;
-    let cancelled = false;
 
     const loadClassicScript = (src) =>
       new Promise((resolve, reject) => {
@@ -61,24 +56,18 @@ function Site() {
         document.body.appendChild(script);
       });
 
-    const initialize = async () => {
-      try {
-        siteScript = await loadClassicScript("/legacy/site.js");
-        if (cancelled) return;
-        registrationScript = await loadClassicScript("/legacy/registration.js");
-      } catch (error) {
-        console.error("GEOSPATIALS frontend initialization failed:", error);
-      }
-    };
-
-    initialize();
-
-    return () => {
-      cancelled = true;
-      siteScript?.remove();
-      registrationScript?.remove();
-    };
+    loadClassicScript("/legacy/registration.js").catch((error) =>
+      console.error("GEOSPATIALS registration initialization failed:", error),
+    );
   }, []);
+
+  useEffect(() => {
+    const script = document.createElement("script");
+    script.src = `/legacy/site.js?v=${encodeURIComponent(pathname)}`;
+    script.async = false;
+    script.onerror = () => console.error("GEOSPATIALS legacy script failed to load");
+    document.body.appendChild(script);
+  }, [pathname]);
 
   // Route changes: restore the visitor's position when returning home, scroll
   // to linked sections, otherwise start at the top.
@@ -107,15 +96,51 @@ function Site() {
     if (route.name === "home") document.title = HOME_TITLE;
   }, [route.name]);
 
+  useEffect(() => {
+    const titles = {
+      technologies: "GEOSPATIAlS | Technologies",
+      academia: "GEOSPATIAlS | Academia",
+      contact: "GEOSPATIAlS | Contact",
+      gallery: "GEOSPATIAlS | Gallery",
+      map: "GEOSPATIAlS | Community Map",
+    };
+    if (titles[route.name]) document.title = titles[route.name];
+
+    const descriptions = {
+      home: "GEOSPATIAlS connects learners, experts and industry across geospatial education and careers.",
+      technologies: "Explore geospatial technologies, GIS, remote sensing, drones, LiDAR and GeoAI.",
+      academia: "Discover GEOSPATIAlS academic partnerships, labs, accreditation and academic credits.",
+      contact: "Contact GEOSPATIAlS about programs, partnerships, registration and expert opportunities.",
+      gallery: "Browse GEOSPATIAlS events and community galleries.",
+      map: "Explore the GEOSPATIAlS Community Map.",
+    };
+    let meta = document.querySelector('meta[name="description"]');
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.setAttribute("name", "description");
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute("content", descriptions[route.name] || descriptions.home);
+  }, [route.name]);
+
   return (
     <>
       <CurvedMenu />
-      <div
-        id="legacy-home"
-        ref={contentRef}
-        style={route.name === "home" ? undefined : { display: "none" }}
-        dangerouslySetInnerHTML={{ __html: legacyMarkup }}
-      />
+      {["home", "technologies", "academia", "contact", "not-found", "admin-upload"].includes(route.name) && (
+        <div className="aur" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <u className="sd a" />
+          <u className="sd b" />
+          <u className="sd c" />
+          <u className="sd d" />
+        </div>
+      )}
+      {route.name === "home" && <HomePage />}
+      {route.name === "technologies" && <TechnologiesPage />}
+      {route.name === "academia" && <AcademiaPage />}
+      {route.name === "contact" && <ContactPage />}
 
       {/* Always mounted so Register works from every route. */}
       <div
@@ -132,6 +157,14 @@ function Site() {
       )}
       {route.name === "admin-upload" && <AdminUploadPage />}
       {route.name === "not-found" && <NotFoundPage />}
+      <div id="legacy-runtime-fallbacks" hidden>
+        <span id="yr" />
+        <a id="mail" />
+        <div id="r1" /><div id="r2" /><div id="techg" /><div id="wch" />
+        <div id="pkg" /><div id="pil" /><div id="trust" />
+        <div id="nl" /><button id="mt" type="button" /><div id="pb" /><div id="wm" />
+        <section id="home" /><section id="register" /><div id="vt-panel" />
+      </div>
     </>
   );
 }

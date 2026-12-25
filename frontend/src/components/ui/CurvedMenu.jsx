@@ -4,13 +4,10 @@ import { useRoute } from "../../lib/router.jsx";
 import "./curved-menu.css";
 
 const navItems = [
-  { heading: "About", href: "/#about", subheading: "Discover the platform" },
-  { heading: "Information", href: "/#info", subheading: "Learn about the platform" },
-  { heading: "Technologies", href: "/#tech", subheading: "Explore geospatial technologies" },
-  { heading: "Who can join", href: "/#who", subheading: "Learners, experts and partners" },
-  { heading: "Package", href: "/#package", subheading: "Explore our offerings" },
-  { heading: "Academia", href: "/#institutions", subheading: "Connect with academia" },
-  { heading: "Contact", href: "/#contact", subheading: "Get in touch" },
+  { heading: "Home", href: "/", subheading: "Discover the platform" },
+  { heading: "Technologies", href: "/technologies", subheading: "Explore geospatial technologies" },
+  { heading: "Academia", href: "/academia", subheading: "Connect with academia" },
+  { heading: "Contact", href: "/contact", subheading: "Get in touch" },
   { heading: "Gallery", href: "/gallery", subheading: "Events and community" },
   { heading: "Map", href: "/map", subheading: "Explore the geospatial community" },
 ];
