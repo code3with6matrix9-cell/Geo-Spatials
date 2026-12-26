@@ -774,7 +774,7 @@
       "Expert-led learning",
     ],
     [
-      "https://images.unsplash.com/photo-1508614589041-895b88991e3e?auto=format&fit=crop&w=900&q=80",
+      "/images/hands-on-practice.webp",
       "Drone field practice",
     ],
     [
