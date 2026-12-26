@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useRoute } from "../../lib/router.jsx";
 import "./curved-menu.css";
@@ -72,10 +72,63 @@ function MenuItem({ item, index, onNavigate }) {
   );
 }
 
+const SCROLL_HIDE_DELAY = 900;
+
 export default function CurvedMenu() {
   const [isOpen, setIsOpen] = useState(false);
-  const { pathname } = useRoute();
+  const [isScrolling, setIsScrolling] = useState(false);
+  const { pathname, homeScroll } = useRoute();
   const onLightRoute = pathname !== "/";
+  const scrollTimerRef = useRef(null);
+  const lastScrollYRef = useRef(0);
+  const isHoveredRef = useRef(false);
+  const ignoreScrollUntilRef = useRef(0);
+
+  const clearHideTimer = () => {
+    if (scrollTimerRef.current) {
+      window.clearTimeout(scrollTimerRef.current);
+      scrollTimerRef.current = null;
+    }
+  };
+
+  const scheduleHide = (delay = SCROLL_HIDE_DELAY) => {
+    clearHideTimer();
+    scrollTimerRef.current = window.setTimeout(() => {
+      if (!isHoveredRef.current) setIsScrolling(false);
+      scrollTimerRef.current = null;
+    }, delay);
+  };
+
+  useEffect(() => {
+    ignoreScrollUntilRef.current = Date.now() + 200;
+    lastScrollYRef.current = window.scrollY;
+    isHoveredRef.current = false;
+    clearHideTimer();
+    setIsScrolling(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    lastScrollYRef.current = window.scrollY;
+
+    const handleScroll = () => {
+      const currentY = window.scrollY;
+      if (Date.now() < ignoreScrollUntilRef.current) {
+        lastScrollYRef.current = currentY;
+        return;
+      }
+      if (currentY === lastScrollYRef.current) return;
+      lastScrollYRef.current = currentY;
+
+      setIsScrolling(true);
+      scheduleHide(SCROLL_HIDE_DELAY);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      clearHideTimer();
+    };
+  }, []);
 
   useEffect(() => {
     const closeOnEscape = (event) => {
@@ -87,8 +140,45 @@ export default function CurvedMenu() {
 
   const closeMenu = () => setIsOpen(false);
 
+  const isLogoVisible = isScrolling && !isOpen;
+
+  const handleHomeClick = () => {
+    setIsOpen(false);
+    homeScroll.current = 0;
+    if (pathname === "/") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
   return (
     <>
+      <a
+        href="/"
+        className={`gs-scroll-home-logo ${isLogoVisible ? "is-visible" : ""}`}
+        aria-label="Go to home page"
+        aria-hidden={!isLogoVisible}
+        tabIndex={isLogoVisible ? 0 : -1}
+        onClick={handleHomeClick}
+        onMouseEnter={() => {
+          isHoveredRef.current = true;
+          clearHideTimer();
+        }}
+        onMouseLeave={() => {
+          isHoveredRef.current = false;
+          if (isScrolling) scheduleHide(450);
+        }}
+        onFocus={() => {
+          isHoveredRef.current = true;
+          clearHideTimer();
+        }}
+        onBlur={() => {
+          isHoveredRef.current = false;
+          if (isScrolling) scheduleHide(450);
+        }}
+      >
+        <img src="/images/satellite-logo.png" alt="" />
+      </a>
+
       <button
         type="button"
         className={`gs-curved-toggle ${onLightRoute ? "gs-curved-toggle-on-light" : ""} ${isOpen ? "is-open" : ""}`}
