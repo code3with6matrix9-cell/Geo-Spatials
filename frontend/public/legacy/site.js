@@ -199,7 +199,7 @@
         "/images/third.jpg",
         "/images/fourth.jpg.png",
         "/images/fifth.jpg.png",
-        "/images/sixth.jpg.png",
+        "/images/sixth.jpg",
         "/images/eleventh.jpg",
         "/images/tenth.jpg",
         "/images/fourteen.jpg",
