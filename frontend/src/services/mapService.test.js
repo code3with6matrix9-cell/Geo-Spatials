@@ -4,9 +4,9 @@ import {
   getCommunityAggregates,
   getFilterOptions,
 } from "./mapService.js";
-
-const AGGREGATES_URL = "http://localhost:8080/api/v1/map/aggregates";
-const FILTER_OPTIONS_URL = "http://localhost:8080/api/v1/map/filter-options";
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8080").replace(/\/$/, "");
+const AGGREGATES_URL = `${API_BASE_URL}/api/v1/map/aggregates`;
+const FILTER_OPTIONS_URL = `${API_BASE_URL}/api/v1/map/filter-options`;
 
 function jsonResponse(payload, { ok = true, status = 200 } = {}) {
   return {

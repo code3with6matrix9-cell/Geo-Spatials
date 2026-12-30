@@ -6,7 +6,8 @@ import {
   withNetworkError,
 } from "./registrationService.js";
 
-const BASE = "http://localhost:8080/api/v2";
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8080").replace(/\/$/, "");
+const BASE = `${API_BASE_URL}/api/v2`;
 
 function jsonResponse(body, { ok = true, status = 200 } = {}) {
   return {
