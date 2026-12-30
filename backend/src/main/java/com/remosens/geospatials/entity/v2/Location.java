@@ -9,7 +9,6 @@ import lombok.NoArgsConstructor;
 
 import java.util.UUID;
 
-@Entity(name = "locations")
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
