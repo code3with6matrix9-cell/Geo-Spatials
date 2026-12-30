@@ -2,7 +2,7 @@
 
 This repository is updated for deployment on a Hostinger VPS with Dokploy. The Gallery uses Spring Boot APIs and a persistent VPS filesystem directory; it no longer calls Supabase Storage.
 
-Read [`DEPLOYMENT_GUIDE.md`](./DEPLOYMENT_GUIDE.md) before deploying. It includes the Dokploy service setup, SFTP/FileZilla directory layout, PostgreSQL configuration, environment variables, domain setup, API checks and website verification.
+Deployment notes, schema checks, environment-variable names, and rollback guidance are in the [Hybrid Community Map implementation record](./docs/HYBRID_COMMUNITY_MAP_IMPLEMENTATION.md) (Sections 11–14) and the [Configuration Guide](./docs/CONFIGURATION.md). There is no standalone `DEPLOYMENT_GUIDE.md` in this repository.
 
 ## Services
 
@@ -18,23 +18,47 @@ individual members or member coordinates.
 - As-built schema, API contracts, privacy behavior, security model, test evidence,
   local setup, environment variables, and blockers:
   [`docs/HYBRID_COMMUNITY_MAP_IMPLEMENTATION.md`](./docs/HYBRID_COMMUNITY_MAP_IMPLEMENTATION.md)
+- Configuration by environment:
+  [`docs/CONFIGURATION.md`](./docs/CONFIGURATION.md)
 - Historical decisions:
   [`docs/HYBRID_COMMUNITY_MAP_PHASE0_DECISIONS.md`](./docs/HYBRID_COMMUNITY_MAP_PHASE0_DECISIONS.md)
 
-Quick local run:
+## Local development
+
+Prerequisites: Java 21, Maven 3.9+ (or `bash ./mvnw`), Node.js 22+, and a local PostgreSQL instance or Docker.
+
+### Backend
+
+Start a local PostgreSQL instance. The repository includes a local-development-only Compose service:
 
 ```bash
-# backend (requires PostgreSQL)
-cd backend && mvn spring-boot:run
-
-# frontend
-cd frontend && npm install && npm run dev
+docker compose up -d postgres
 ```
 
-Open `http://localhost:5173/map`. Enable `MAP_DEMO_DATA_ENABLED=true` only for
-local synthetic demos, never in production.
+The Compose service defines its own local database/user/password. Export matching `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` values in your shell before starting the backend. Do not reuse local Compose credentials in shared or deployed environments.
 
-Tests:
+```bash
+cd backend
+# Export DB_URL, DB_USERNAME, DB_PASSWORD, ADMIN_USERNAME, and ADMIN_PASSWORD
+# for your local environment. Do not commit these values.
+mvn spring-boot:run
+```
+
+The default profile validates the database schema against the Flyway migrations. The optional `dev` profile allows local schema updates; see the [Configuration Guide](./docs/CONFIGURATION.md) before using it.
+
+### Frontend
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+The frontend defaults to `http://localhost:8080` for local API calls. Copy `frontend/.env.example` to `frontend/.env` only when overriding `VITE_API_BASE_URL` or `VITE_MAP_STYLE_URL`. Open `http://localhost:5173/map`.
+
+Enable `MAP_DEMO_DATA_ENABLED=true` only for local synthetic demos, never in production.
+
+## Tests
 
 ```bash
 cd backend && mvn -B test
@@ -48,15 +72,7 @@ Backend Testcontainers tests require Docker. With Docker Desktop or Colima:
 cd backend && ./scripts/test-with-testcontainers.sh -B test
 ```
 
-To run a local PostgreSQL 18 database for application development:
-
-```bash
-docker compose up -d postgres
-```
-
-The database is available on `localhost:5432` with database/user/password
-`geospatials`. This Compose database is for local development; Testcontainers
-creates isolated throwaway PostgreSQL databases for tests.
+The Compose database is for local development only; Testcontainers creates isolated throwaway PostgreSQL databases for tests.
 
 The map is **not production-ready**. Dataset licensing and provenance approval,
 existing-database schema inventory and migration rehearsal, approved SMTP
@@ -67,4 +83,4 @@ single-instance only; automated tests do not establish production readiness.
 
 ## Important
 
-Set the real `DB_PASSWORD`, `ADMIN_PASSWORD`, `DB_URL` and other deployment values in Dokploy, not in Git. Create the VPS bind-mount directory `/var/lib/geospatials/uploads` and mount it to `/app/uploads` in the backend application.
+Set the real `DB_PASSWORD`, `ADMIN_PASSWORD`, `DB_URL`, and other deployment values in Dokploy or the platform secret/environment settings, not in Git. See the [Configuration Guide](./docs/CONFIGURATION.md) for the development, testing, and production split. Create the VPS bind-mount directory `/var/lib/geospatials/uploads` and mount it to `/app/uploads` in the backend application.

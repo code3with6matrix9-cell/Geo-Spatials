@@ -670,6 +670,105 @@
   font-size: 13px
 }
 
+.reg-body > .reg-banner,
+#reg-form-error .reg-banner,
+.otp-feedback .reg-banner {
+  padding: 13px 15px;
+  border: 1px solid #f2c5bf;
+  border-radius: 12px;
+  background: #fff3f1;
+  color: #9f3128;
+  font-size: 13px;
+  margin-bottom: 14px
+}
+
+.otp-feedback .reg-banner {
+  margin-bottom: 0
+}
+
+.reg-notice {
+  margin-bottom: 14px;
+  padding: 13px 15px;
+  border: 1px solid #bfe3d8;
+  border-radius: 12px;
+  background: #effaf6;
+  color: #0b6b54;
+  font-size: 13px;
+  line-height: 1.5
+}
+
+.otp-feedback .reg-notice {
+  margin-bottom: 0
+}
+
+.reg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px
+}
+
+.reg-actions .btn {
+  min-height: 46px;
+  padding: 11px 24px;
+  border-radius: 12px;
+  font-size: 14px
+}
+
+.reg-actions .btn.o {
+  border: 1px solid #d7e2ea;
+  background: #fff;
+  color: #102b46;
+  box-shadow: none
+}
+
+.reg-actions .reg-back {
+  margin-right: auto
+}
+
+.otp-verification-screen {
+  display: grid;
+  gap: 16px
+}
+
+.otp-instruction {
+  margin: 0;
+  color: #40566a;
+  font-size: 14px;
+  line-height: 1.6
+}
+
+.otp-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px
+}
+
+.otp-digit {
+  width: 48px;
+  height: 54px;
+  border: 1px solid #d7e2ea;
+  border-radius: 12px;
+  background: #fff;
+  color: #102b46;
+  font: 700 20px var(--f);
+  text-align: center;
+  transition: border-color .18s ease, box-shadow .18s ease
+}
+
+.otp-digit:focus {
+  border-color: #0a829b;
+  outline: 0;
+  box-shadow: 0 0 0 4px rgba(10, 130, 155, .12)
+}
+
+.otp-feedback {
+  display: grid;
+  gap: 10px
+}
+
 .reg-foot {
   display: flex;
   align-items: center;

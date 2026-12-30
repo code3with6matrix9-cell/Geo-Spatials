@@ -1,3 +1,6 @@
+# Local development database only. These credentials are for local Compose use;
+# do not reuse them in shared or deployed environments. Production deployments
+# provide their own PostgreSQL service and secrets through environment/secret settings.
 services:
   postgres:
     image: postgres:18-alpine

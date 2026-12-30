@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
-import registrationModalMarkup from "./registrationModal.html?raw";
 import { RouterProvider, matchRoute, useRoute } from "./lib/router.jsx";
 import CurvedMenu from "./components/ui/CurvedMenu.jsx";
 import HomePage from "./pages/HomePage.jsx";
@@ -10,6 +9,7 @@ import GalleryPage from "./pages/GalleryPage.jsx";
 import EventGalleryPage from "./pages/EventGalleryPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import AdminUploadPage from "./pages/AdminUploadPage.jsx";
+import RegistrationModal from "./components/registration/RegistrationModal";
 import "./style.css";
 import "./institutionPackage.css";
 import "./partnerSection.css";
@@ -21,8 +21,7 @@ import "./map.css";
 const MapPage = lazy(() => import("./pages/MapPage.jsx"));
 
 const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ||
-  "http://localhost:8080"
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8080"
 ).replace(/\/$/, "");
 
 /** Captured before any route changes the document title. */
@@ -38,6 +37,13 @@ function scrollToHash(hash) {
   if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+/**
+ * Site – main layout component.
+ *
+ * Renders page content and the registration modal that is available from
+ * every route. The legacy classic-script initialisation has been replaced
+ * by the React-based V2 registration modal.
+ */
 function Site() {
   const { pathname, hash, homeScroll } = useRoute();
   const route = matchRoute(pathname);
@@ -45,26 +51,13 @@ function Site() {
   const registrationReadyRef = useRef(null);
 
   useEffect(() => {
+    // No longer loading the legacy registration.js script;
+    // the React-based RegistrationModal handles the V2 flow.
     window.GEOSPATIALS_API_BASE = API_BASE_URL.replace(/\/$/, "");
 
-    if (window.__geospatialsRegistrationInitialized) {
-      registrationReadyRef.current = Promise.resolve();
-      return;
-    }
-
-    const loadClassicScript = (src) =>
-      new Promise((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src = src;
-        script.async = false;
-        script.onload = () => resolve(script);
-        script.onerror = () => reject(new Error(`Failed to load ${src}`));
-        document.body.appendChild(script);
-      });
-
-    registrationReadyRef.current = loadClassicScript("/legacy/registration.js").catch((error) => {
-      console.error("GEOSPATIALS registration initialization failed:", error);
-    });
+    // Mark as initialized so we don't keep re-running initialization.
+    window.__geospatialsRegistrationInitialized = true;
+    registrationReadyRef.current = Promise.resolve();
   }, []);
 
   useEffect(() => {
@@ -164,10 +157,7 @@ function Site() {
       {route.name === "contact" && <ContactPage />}
 
       {/* Always mounted so Register works from every route. */}
-      <div
-        id="legacy-registration-modal"
-        dangerouslySetInnerHTML={{ __html: registrationModalMarkup }}
-      />
+      <RegistrationModal />
 
       {route.name === "gallery" && <GalleryPage />}
       {route.name === "event" && <EventGalleryPage slug={route.slug} />}

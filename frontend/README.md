@@ -5,7 +5,7 @@ React + Vite frontend. The Gallery reads files from the Geo-Spatials Spring Boot
 ## Local development
 
 1. Run the backend on `http://localhost:8080` and configure a local PostgreSQL database.
-2. Create `frontend/.env` from `.env.example`.
+2. Optionally create `frontend/.env` from `frontend/.env.example` to override the Vite defaults. `.env` is gitignored; never commit real credentials.
 3. Run:
 
 ```bash
@@ -13,17 +13,23 @@ npm ci
 npm run dev
 ```
 
-The frontend defaults to `http://localhost:8080` for local API calls.
+The frontend defaults to `http://localhost:8080` for local API calls and uses `VITE_MAP_STYLE_URL` for the map style. See the [Configuration Guide](../docs/CONFIGURATION.md) for development, test, and production settings.
 
 ## Production build
 
-Dokploy builds this directory using `Dockerfile`. Set the build argument `VITE_API_BASE_URL` to the public backend origin, for example `https://api.geospatials.org`. Vite embeds this URL into the compiled frontend at build time; changing it requires a rebuild.
+Dokploy builds this directory using `Dockerfile`. Set the build argument `VITE_API_BASE_URL` to the public backend origin and `VITE_MAP_STYLE_URL` to the approved map style; Vite embeds these values into the compiled frontend at build time, so changing either requires a rebuild.
 
 ## Gallery and admin uploads
 
 - Public Gallery: `/gallery` and `/gallery/:eventSlug`.
 - Admin upload page: `/admin/upload`.
-- Admin upload requests use HTTP Basic authentication against the backend. The page does not save the admin password in localStorage or sessionStorage.
+- Admin uploads use a browser session cookie plus CSRF protection: the page calls `/api/v1/admin/session/csrf` before `/api/v1/admin/session/login`, sends the rotated CSRF header on uploads, syncs, and logout. The password is kept in React state only, cleared after login, and is not saved in `localStorage` or `sessionStorage`; the CSRF token is held in memory.
 - Image files uploaded to the Gallery are public. Documents are stored privately and are not returned as downloadable public URLs.
 
-See the repository root `DEPLOYMENT_GUIDE.md` for the complete VPS/Dokploy procedure.
+## Contrast repair utility
+
+`src/lib/contrastRepair.js` exports `getContrastRatio` and `repairContrastPair` for 3- or 6-digit hex color pairs. The repair searches foreground and background HSL lightness changes, chooses the smallest adjustment that meets the requested ratio, and preserves the text/surface luminance ordering. It is a reusable utility; it does not automatically rewrite the site's CSS or replace a full accessibility audit.
+
+## Documentation
+
+See the [Hybrid Community Map implementation record](../docs/HYBRID_COMMUNITY_MAP_IMPLEMENTATION.md) (especially Section 13, Deployment Notes) and the repository root README for deployment guidance. There is no standalone `DEPLOYMENT_GUIDE.md` in this repository.

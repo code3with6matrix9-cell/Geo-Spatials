@@ -5,6 +5,7 @@ import com.remosens.geospatials.repository.GeoSourceReleaseRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -22,21 +23,28 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
+@ActiveProfiles("test")
 @Testcontainers(disabledWithoutDocker = true)
 class GeoImportTransactionIntegrationTest {
+
+    private static final String TEST_ADMIN_USERNAME = "test-admin";
+    private static final String TEST_ADMIN_PASSWORD =
+            "test-only-admin-password-not-for-deployment";
 
     @Container
     static PostgreSQLContainer<?> postgres =
             new PostgreSQLContainer<>("postgres:18-alpine")
                     .withDatabaseName("geospatials")
-                    .withUsername("postgres")
-                    .withPassword("postgres");
+                    .withUsername("app_test")
+                    .withPassword("integration-test-db-password-not-a-default");
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
+        registry.add("app.security.admin.username", () -> TEST_ADMIN_USERNAME);
+        registry.add("app.security.admin.password", () -> TEST_ADMIN_PASSWORD);
         registry.add("app.storage.location",
                 () -> System.getProperty("java.io.tmpdir") + "/geospatials-import-test-uploads");
         registry.add("app.map.demo-data.enabled", () -> "false");

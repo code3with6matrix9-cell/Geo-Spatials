@@ -30,7 +30,7 @@ The existing `UserLocation` foundation is not sufficient by itself to represent 
 
 ### Navigation
 
-The future Map item must appear immediately after Gallery in both [SiteNav.jsx](../frontend/src/components/SiteNav.jsx) and [legacyMarkup.html](../frontend/src/legacyMarkup.html). This is a future implementation requirement, not current behavior.
+The future Map item must appear immediately after Gallery in the site navigation. The active navigation now implements this requirement; see [HYBRID_COMMUNITY_MAP_IMPLEMENTATION.md](./HYBRID_COMMUNITY_MAP_IMPLEMENTATION.md).
 
 The future route is `/map`. It must use the existing custom History API router conventions.
 

@@ -564,8 +564,7 @@ Behavior:
 
 Navigation:
 
-- `SiteNav` already lists **Map** after **Gallery**.
-- `legacyMarkup.html` also links `/map`.
+- `frontend/src/components/ui/CurvedMenu.jsx` lists **Map** after **Gallery**.
 - Vercel rewrites `/map`, `/gallery*`, and `/admin/upload` to `index.html`.
 - The frontend Dockerfile exposes `VITE_MAP_STYLE_URL` at build time.
 
@@ -606,6 +605,10 @@ cache/rate limits are single-instance only.
 ---
 
 ## 10. Migrations and Test Evidence
+
+> Test results in this section are a recorded baseline from 2026-12-16, not a
+> guarantee for a later checkout or environment. Re-run the commands in Section
+> 14 before release.
 
 ### 10.1 Migrations
 
@@ -705,11 +708,10 @@ Prerequisites:
 
 ```bash
 cd backend
-export DB_URL=jdbc:postgresql://localhost:5432/geospatials
-export DB_USERNAME=postgres
-export DB_PASSWORD=postgres
-export ADMIN_USERNAME=admin
-export ADMIN_PASSWORD=local-only-change-this-password
+# Export DB_URL, DB_USERNAME, DB_PASSWORD, ADMIN_USERNAME, and ADMIN_PASSWORD
+# using values for your local PostgreSQL instance and administrator account.
+# Never commit these values. If using the Compose service, set them to match
+# the local-only database configuration in docker-compose.yml.
 mvn spring-boot:run
 ```
 
@@ -722,10 +724,11 @@ Fresh install: use an empty disposable PostgreSQL database and let V2–V6 run.
 Existing install: inspect Flyway history and schema read-only, rehearse on a
 disposable sanitized copy, and verify V3 data preservation before rollout.
 Unknown non-empty schemas are not silently baselined: baseline-on-migrate is
-false by default. See the [deployment guide](../DEPLOYMENT_GUIDE.md) for the
-required schema inventory and existing-database procedure. Hibernate `validate`
-requires all tables/columns represented by V2–V6, including registration and
-gallery tables created by V6.
+false by default. See [Section 13 Deployment Notes](#13-deployment-notes) for
+deployment safeguards and the [Configuration Guide](./CONFIGURATION.md) for the
+environment split. There is no standalone `DEPLOYMENT_GUIDE.md` in this
+repository. Hibernate `validate` requires all tables/columns represented by
+V2–V6, including registration and gallery tables created by V6.
 
 ### 11.2 Synthetic demo data
 
@@ -742,9 +745,9 @@ and does not create registration rows.
 
 ```bash
 cd frontend
-npm install
-export VITE_API_BASE_URL=http://localhost:8080
-export VITE_MAP_STYLE_URL=https://tiles.openfreemap.org/styles/liberty
+# Optional: copy frontend/.env.example to frontend/.env (gitignored) to set
+# VITE_API_BASE_URL and VITE_MAP_STYLE_URL. The local defaults work without it.
+npm ci
 npm run dev
 ```
 
@@ -764,11 +767,11 @@ Expected: `{"status":"UP"}`.
 
 ### 12.1 Backend
 
-| Variable | Default | Purpose |
+| Variable | Default / notes | Purpose |
 |---|---|---|
-| `DB_URL` | `jdbc:postgresql://localhost:5432/geospatials` | Database URL |
-| `DB_USERNAME` | `postgres` | Database user |
-| `DB_PASSWORD` | `postgres` | Database password; set a real secret |
+| `DB_URL` | Set per environment (see `application.yml`) | Database URL; local fallback is development-only |
+| `DB_USERNAME` | Set per environment (see `application.yml`) | Database user; local fallback is development-only |
+| `DB_PASSWORD` | Secret; set per environment | Database password; never reuse a development fallback |
 | `PORT` | `8080` | HTTP port |
 | `DDL_AUTO` | `validate` | Hibernate schema validation; requires the complete V2–V6 schema |
 | `FLYWAY_ENABLED` | `true` | Flyway on/off |
@@ -777,8 +780,8 @@ Expected: `{"status":"UP"}`.
 | `FLYWAY_VALIDATE_ON_MIGRATE` | `true` | Validate checksums |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:5174` | Browser origins allowed to call `/api/**` |
 | `STORAGE_LOCATION` | `/app/uploads` | Gallery/document upload root |
-| `ADMIN_USERNAME` | `admin` | In-memory administrator account; replace the local default |
-| `ADMIN_PASSWORD` | `local-only-change-this-password` | Must be ≥16 chars; use a unique secret |
+| `ADMIN_USERNAME` | Set per environment (see `application.yml`) | In-memory administrator account; local fallback is development-only |
+| `ADMIN_PASSWORD` | Secret; set per environment | Must be ≥16 chars; use a unique secret; never reuse a development fallback |
 | `SESSION_TIMEOUT` | `30m` | Browser administrator session lifetime |
 | `SESSION_COOKIE_NAME` | `GEOSPATIALS_SESSION` | Session cookie name |
 | `SESSION_COOKIE_SECURE` | `false` | Set `true` for HTTPS |
@@ -809,8 +812,13 @@ Expected: `{"status":"UP"}`.
 | `CONSENT_EMAIL_SUBJECT` | application default | Consent email subject |
 | `SPRING_MAIL_HOST` | empty | SMTP provider host |
 | `SPRING_MAIL_PORT` | `587` | SMTP provider port |
-| `SPRING_MAIL_USERNAME` | empty | Provider-issued SMTP username |
-| `SPRING_MAIL_PASSWORD` | empty | Provider-issued SMTP password; store as a secret |
+| `SPRING_MAIL_USERNAME` | Set per environment | Provider-issued SMTP username |
+| `SPRING_MAIL_PASSWORD` | Secret; set per environment | Provider-issued SMTP password; store as a secret |
+
+`application.yml` contains local-development fallback values for datasource and
+administrator settings. They are intentionally not reproduced in this document
+and must be overridden for any shared or deployed instance; see the
+[Configuration Guide](./CONFIGURATION.md).
 
 ### 12.2 Frontend
 

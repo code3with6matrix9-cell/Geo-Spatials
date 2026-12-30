@@ -38,6 +38,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.mock.web.MockHttpSession;
@@ -72,22 +73,29 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
 @Testcontainers(disabledWithoutDocker = true)
 @Transactional
 class MapAggregateIntegrationTest {
+
+    private static final String TEST_ADMIN_USERNAME = "test-admin";
+    private static final String TEST_ADMIN_PASSWORD =
+            "test-only-admin-password-not-for-deployment";
 
     @Container
     static PostgreSQLContainer<?> postgres =
             new PostgreSQLContainer<>("postgres:18-alpine")
                     .withDatabaseName("geospatials")
-                    .withUsername("postgres")
-                    .withPassword("postgres");
+                    .withUsername("app_test")
+                    .withPassword("integration-test-db-password-not-a-default");
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
+        registry.add("app.security.admin.username", () -> TEST_ADMIN_USERNAME);
+        registry.add("app.security.admin.password", () -> TEST_ADMIN_PASSWORD);
         registry.add("app.storage.location",
                 () -> System.getProperty("java.io.tmpdir") + "/geospatials-test-uploads");
         registry.add("app.map.demo-data.enabled", () -> "false");
@@ -296,12 +304,13 @@ class MapAggregateIntegrationTest {
     }
 
     @Test
-    void freshFlywaySchemaCreatesRegistrationAndGalleryTablesAndValidates() {
-        assertEquals(6, jdbcTemplate.queryForObject(
+    void freshFlywaySchemaCreatesRegistrationGalleryAndOutboxTablesAndValidates() {
+        assertEquals(8, jdbcTemplate.queryForObject(
                 "SELECT MAX(version::integer) FROM flyway_schema_history WHERE success = TRUE",
                 Integer.class));
         assertEquals(0L, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM learners", Long.class));
         assertEquals(0L, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM gallery_files", Long.class));
+        assertEquals(0L, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM email_delivery_outbox", Long.class));
     }
 
     @Test
@@ -379,14 +388,14 @@ class MapAggregateIntegrationTest {
     @Test
     void adminMapAcceptsBasicAuthentication() throws Exception {
         mockMvc.perform(get("/api/v1/admin/map/matches/pending")
-                        .with(httpBasic("admin", "local-only-change-this-password")))
+                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD)))
                 .andExpect(status().isOk());
     }
 
     @Test
     void crossOriginAdminWriteIsRejected() throws Exception {
         mockMvc.perform(post("/api/v1/admin/map/consent-links")
-                        .with(httpBasic("admin", "local-only-change-this-password"))
+                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                         .header("Origin", "https://evil.example")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
@@ -404,16 +413,16 @@ class MapAggregateIntegrationTest {
         mockMvc.perform(post("/api/v1/admin/session/login")
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"admin\",\"password\":\"local-only-change-this-password\"}"))
+                        .content("{\"username\":\"test-admin\",\"password\":\"test-only-admin-password-not-for-deployment\"}"))
                 .andExpect(status().isForbidden());
 
         String loginBody = mockMvc.perform(post("/api/v1/admin/session/login")
                         .session(session)
                         .header(csrf.headerName(), csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"admin\",\"password\":\"local-only-change-this-password\"}"))
+                        .content("{\"username\":\"test-admin\",\"password\":\"test-only-admin-password-not-for-deployment\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.username").value("admin"))
+                .andExpect(jsonPath("$.username").value("test-admin"))
                 .andExpect(jsonPath("$.csrf.token").isNotEmpty())
                 .andReturn()
                 .getResponse()
@@ -444,7 +453,7 @@ class MapAggregateIntegrationTest {
                         .session(session)
                         .header(csrf.headerName(), csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"admin\",\"password\":\"local-only-change-this-password\"}"))
+                        .content("{\"username\":\"test-admin\",\"password\":\"test-only-admin-password-not-for-deployment\"}"))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
@@ -481,7 +490,7 @@ class MapAggregateIntegrationTest {
                         .session(session)
                         .header(csrf.headerName(), csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"admin\",\"password\":\"wrong-password\"}"))
+                        .content("{\"username\":\"test-admin\",\"password\":\"wrong-password\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Administrator authentication failed."));
     }
@@ -494,7 +503,7 @@ class MapAggregateIntegrationTest {
                         .session(session)
                         .header(csrf.headerName(), csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"admin\",\"password\":\"local-only-change-this-password\"}"))
+                        .content("{\"username\":\"test-admin\",\"password\":\"test-only-admin-password-not-for-deployment\"}"))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()

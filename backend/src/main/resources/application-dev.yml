@@ -1,8 +1,13 @@
+# Optional local-development profile. The fallback values below match the
+# local docker-compose PostgreSQL service. The validator permits known
+# database defaults for loopback URLs without this profile, while this profile
+# also supplies separate development-only settings. Never activate it against
+# a shared or deployed database.
 spring:
   datasource:
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/geospatials}
+    username: ${DB_USERNAME:geospatials}
+    password: ${DB_PASSWORD:geospatials}
     driver-class-name: org.postgresql.Driver
 
   flyway:
@@ -16,3 +21,18 @@ spring:
     hibernate:
       # Local development only; deployments use the validated migration schema.
       ddl-auto: ${DDL_AUTO:update}
+
+server:
+  servlet:
+    session:
+      cookie:
+        # Local HTTP development only. Non-dev profiles enforce true.
+        secure: ${SESSION_COOKIE_SECURE:false}
+
+app:
+  security:
+    admin:
+      # Local-development-only fallback. Override with ADMIN_USERNAME and
+      # ADMIN_PASSWORD if needed; never reuse these values for deployments.
+      username: ${ADMIN_USERNAME:dev-admin}
+      password: ${ADMIN_PASSWORD:dev-local-admin-password-change-me}
