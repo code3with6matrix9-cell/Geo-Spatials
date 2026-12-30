@@ -1,0 +1,22 @@
+# Local development database only. These credentials are for local Compose use;
+# do not reuse them in shared or deployed environments. Production deployments
+# provide their own PostgreSQL service and secrets through environment/secret settings.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: geospatials
+      POSTGRES_USER: geospatials
+      POSTGRES_PASSWORD: geospatials
+    ports:
+      - "5432:5432"
+    volumes:
+      - geospatials-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U geospatials -d geospatials"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  geospatials-postgres:

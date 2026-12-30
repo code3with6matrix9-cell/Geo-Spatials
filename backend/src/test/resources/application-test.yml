@@ -1,0 +1,17 @@
+# Test-profile-only credentials. These are synthetic test values, not secrets.
+# Testcontainers tests supply their own disposable datasource through
+# @DynamicPropertySource; repository/context tests may use a local disposable DB.
+app:
+  security:
+    admin:
+      username: ${ADMIN_USERNAME:test-admin}
+      password: ${ADMIN_PASSWORD:test-only-admin-password-not-for-deployment}
+  email:
+    v2:
+      enabled: ${APP_EMAIL_V2_ENABLED:false}
+      outbox:
+        scheduler-enabled: ${APP_EMAIL_V2_OUTBOX_SCHEDULER_ENABLED:false}
+        poll-interval-ms: ${APP_EMAIL_V2_OUTBOX_POLL_INTERVAL_MS:60000}
+  verification:
+    # Base64 of 32 deterministic test bytes (00..1f); never reuse outside tests.
+    otp-hmac-secret: ${APP_VERIFICATION_OTP_HMAC_SECRET:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}
