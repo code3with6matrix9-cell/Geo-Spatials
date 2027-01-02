@@ -147,6 +147,14 @@ public class SecurityConfig {
                         // No other map method or path is public.
                         .requestMatchers("/api/v1/map/**").denyAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        // V2 public map reads are explicitly GET-only and expose
+                        // only opted-in, privacy-safe approximate data.
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v2/map/users",
+                                "/api/v2/map/filters",
+                                "/api/v2/map/users/*").permitAll()
+                        // No other V2 map method or path is public.
+                        .requestMatchers("/api/v2/map/**").denyAll()
                         // V2 profile APIs require an authenticated session established
                         // after successful email verification.
                         .requestMatchers("/api/v2/profile/**").authenticated()

@@ -13,6 +13,7 @@ import com.remosens.geospatials.enums.Sector;
 import com.remosens.geospatials.enums.TeachingFormat;
 import com.remosens.geospatials.enums.Technology;
 import com.remosens.geospatials.enums.v2.ProfileLocationSource;
+import com.remosens.geospatials.enums.v2.PublicMapLocationLevel;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -48,6 +49,10 @@ import java.util.UUID;
                 @UniqueConstraint(
                         name = "uk_user_profiles_user",
                         columnNames = "user_id"
+                ),
+                @UniqueConstraint(
+                        name = "uk_user_profiles_public_id",
+                        columnNames = "public_id"
                 )
         },
         indexes = {
@@ -88,6 +93,35 @@ public class UserProfile {
     @Builder.Default
     @Column(name = "notify_on_launch", nullable = false)
     private boolean notifyOnLaunch = true;
+
+    /**
+     * Dedicated opaque identifier for public map responses. This is distinct
+     * from the internal profile/user UUIDs, which are never exposed publicly.
+     */
+    @Column(name = "public_id", nullable = false, updatable = false)
+    private UUID publicId;
+
+    @Builder.Default
+    @Column(name = "map_visible", nullable = false)
+    private boolean mapVisible = false;
+
+    /**
+     * Backend-derived public approximation from canonical representative
+     * points. These columns are intentionally separate from the private
+     * captured latitude/longitude columns above.
+     */
+    @Column(name = "public_latitude")
+    private Double publicLatitude;
+
+    @Column(name = "public_longitude")
+    private Double publicLongitude;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "public_location_level", length = 20)
+    private PublicMapLocationLevel publicLocationLevel;
+
+    @Column(name = "public_location_resolved_at")
+    private Instant publicLocationResolvedAt;
 
     @Column(length = 80)
     private String country;
@@ -244,6 +278,9 @@ public class UserProfile {
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();
+        if (publicId == null) {
+            publicId = UUID.randomUUID();
+        }
         if (createdAt == null) {
             createdAt = now;
         }

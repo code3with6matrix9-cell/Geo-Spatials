@@ -1,477 +1,511 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import * as maplibregl from "maplibre-gl";
-import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import "maplibre-gl/dist/maplibre-gl.css";
-import SiteFooter from "../components/SiteFooter.jsx";
-import {
-  getCommunityAggregates,
-  getFilterOptions,
-} from "../services/mapService.js";
+import GoogleMapView from "../components/map/GoogleMapView.jsx";
+import MapFilters from "../components/map/MapFilters.jsx";
+import MapLegend from "../components/map/MapLegend.jsx";
+import MapUserCard from "../components/map/MapUserCard.jsx";
+import { MAP_PAGE_SIZE } from "../components/map/mapConstants.js";
+import { getMapFilters, getMapUsers } from "../services/mapService.js";
 
 const PAGE_TITLE = "Community Map | GEOSPATIALS";
-const DEFAULT_MAP_STYLE =
-  import.meta.env.VITE_MAP_STYLE_URL || "https://tiles.openfreemap.org/styles/liberty";
-const SOURCE_ID = "community-aggregates";
-const CIRCLE_LAYER = "community-aggregates-circle";
-const LABEL_LAYER = "community-aggregates-label";
 
-const CATEGORIES = [
-  { value: "", label: "All categories" },
-  { value: "LEARNER", label: "Learners" },
-  { value: "EXPERT", label: "Experts" },
-  { value: "PARTNER", label: "Partners" },
-  { value: "ORGANISATION", label: "Organisations" },
-];
-
-const BAND_WEIGHT = {
-  "5-9": 1,
-  "10-24": 2,
-  "25-49": 3,
-  "50-99": 4,
-  "100+": 5,
+const EMPTY_FILTERS = {
+  accountType: "",
+  country: "",
+  state: "",
+  city: "",
+  technology: "",
+  search: "",
 };
 
-const EMPTY_COLLECTION = { type: "FeatureCollection", features: [] };
+const EMPTY_FILTER_OPTIONS = {
+  accountTypes: [],
+  countries: [],
+  states: [],
+  cities: [],
+  technologies: [],
+};
 
-maplibregl.setWorkerUrl(maplibreWorkerUrl);
+const EMPTY_PAGE_META = {
+  page: 0,
+  size: MAP_PAGE_SIZE,
+  totalElements: 0,
+  totalPages: 0,
+  hasMore: false,
+};
 
-function toFeatureCollection(groups) {
-  return {
-    type: "FeatureCollection",
-    features: (groups || [])
-      .filter((group) => Number.isFinite(group.latitude) && Number.isFinite(group.longitude))
-      .map((group) => ({
-      type: "Feature",
-      geometry: {
-        type: "Point",
-        coordinates: [group.longitude, group.latitude],
-      },
-      properties: {
-        label: group.state?.name || group.country?.name || "",
-        country: group.country?.name || "",
-        state: group.state?.name || "",
-        band: group.countBand || "",
-        categories: (group.categories || [])
-          .map((category) => `${category.role}: ${category.countBand}`)
-          .join(" · "),
-        weight: BAND_WEIGHT[group.countBand] || 1,
-      },
-    })),
-  };
-}
-
-function popupContent(properties) {
-  const wrapper = document.createElement("div");
-  wrapper.className = "m-popup";
-
-  const title = document.createElement("strong");
-  title.textContent = properties.label;
-  wrapper.appendChild(title);
-
-  const band = document.createElement("p");
-  band.textContent = `Community: ${properties.band}`;
-  wrapper.appendChild(band);
-
-  if (properties.state && properties.country) {
-    const location = document.createElement("p");
-    location.className = "m-popup-muted";
-    location.textContent = `${properties.state}, ${properties.country}`;
-    wrapper.appendChild(location);
-  }
-
-  if (properties.categories) {
-    const categories = document.createElement("p");
-    categories.className = "m-popup-muted";
-    categories.textContent = properties.categories;
-    wrapper.appendChild(categories);
-  }
-
-  const note = document.createElement("p");
-  note.className = "m-popup-note";
-  note.textContent = "Aggregated band. Individual members are never shown.";
-  wrapper.appendChild(note);
-
-  return wrapper;
+function toFiniteCoordinate(value) {
+  if (value === null || value === undefined || value === "") return Number.NaN;
+  const coordinate = Number(value);
+  return Number.isFinite(coordinate) ? coordinate : Number.NaN;
 }
 
 export default function MapPage() {
-  const mapContainerRef = useRef(null);
-  const mapRef = useRef(null);
-  const resizeObserverRef = useRef(null);
-  const initAttemptRef = useRef(false);
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [filterOptions, setFilterOptions] = useState(EMPTY_FILTER_OPTIONS);
+  const [filtersStatus, setFiltersStatus] = useState("loading");
+  const [filtersError, setFiltersError] = useState("");
 
-  const [mapStatus, setMapStatus] = useState("loading");
-  const [mapError, setMapError] = useState("");
+  const [users, setUsers] = useState([]);
+  const [usersStatus, setUsersStatus] = useState("loading");
+  const [usersError, setUsersError] = useState("");
+  const [pageMeta, setPageMeta] = useState(EMPTY_PAGE_META);
+  const [page, setPage] = useState(0);
+  const [refreshToken, setRefreshToken] = useState(0);
+  const [filtersRetryToken, setFiltersRetryToken] = useState(0);
 
-  const [dataStatus, setDataStatus] = useState("loading");
-  const [dataError, setDataError] = useState("");
-  const [aggregates, setAggregates] = useState(null);
+  const [selectedPublicId, setSelectedPublicId] = useState("");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
-  const [filterOptions, setFilterOptions] = useState({ countries: [], states: [] });
-  const [selectedCountry, setSelectedCountry] = useState("");
-  const [selectedState, setSelectedState] = useState("");
-  const [selectedRole, setSelectedRole] = useState("");
-  const [retryToken, setRetryToken] = useState(0);
+  const [locationFocus, setLocationFocus] = useState(null);
+  const [locationStatus, setLocationStatus] = useState("");
+
+  const requestSequenceRef = useRef(0);
+  const refreshPendingRef = useRef(false);
+  const locationTokenRef = useRef(0);
 
   useEffect(() => {
     document.title = PAGE_TITLE;
   }, []);
 
-  // Map initialization and cleanup.
+  // Load filter options derived from eligible public-map profiles.
   useEffect(() => {
-    if (!mapContainerRef.current || initAttemptRef.current) return undefined;
-    initAttemptRef.current = true;
-    let cancelled = false;
-    let resizeCleanup = null;
+    const controller = new AbortController();
+    let active = true;
+    setFiltersStatus("loading");
+    setFiltersError("");
 
-    try {
-      const map = new maplibregl.Map({
-        container: mapContainerRef.current,
-        style: DEFAULT_MAP_STYLE,
-        center: [78.9629, 20.5937],
-        zoom: 3.5,
-        attributionControl: false,
-        dragRotate: false,
-        touchPitch: false,
-        renderWorldCopies: false,
-      });
-
-      mapRef.current = map;
-      map.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-right");
-      map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
-
-      let mapLoaded = false;
-
-      map.once("load", () => {
-        if (cancelled) return;
-        mapLoaded = true;
-        map.addSource(SOURCE_ID, { type: "geojson", data: EMPTY_COLLECTION });
-        map.addLayer({
-          id: CIRCLE_LAYER,
-          type: "circle",
-          source: SOURCE_ID,
-          paint: {
-            "circle-radius": [
-              "interpolate", ["linear"], ["get", "weight"],
-              1, 10, 2, 14, 3, 18, 4, 22, 5, 26,
-            ],
-            "circle-color": "#087f9a",
-            "circle-opacity": 0.72,
-            "circle-stroke-color": "#ffffff",
-            "circle-stroke-width": 2,
-          },
+    getMapFilters({ signal: controller.signal })
+      .then((options) => {
+        if (!active || controller.signal.aborted) return;
+        setFilterOptions({
+          ...EMPTY_FILTER_OPTIONS,
+          ...(options || {}),
         });
-        map.addLayer({
-          id: LABEL_LAYER,
-          type: "symbol",
-          source: SOURCE_ID,
-          layout: {
-            "text-field": ["get", "label"],
-            "text-size": 11,
-            "text-offset": [0, 1.6],
-            "text-anchor": "top",
-            "text-allow-overlap": false,
-          },
-          paint: {
-            "text-color": "#0f2542",
-            "text-halo-color": "#ffffff",
-            "text-halo-width": 1.5,
-          },
-        });
-
-        map.on("click", CIRCLE_LAYER, (event) => {
-          const feature = event.features?.[0];
-          if (!feature) return;
-          new maplibregl.Popup({ closeButton: true, maxWidth: "260px" })
-            .setLngLat(event.lngLat)
-            .setDOMContent(popupContent(feature.properties))
-            .addTo(map);
-        });
-        map.on("mouseenter", CIRCLE_LAYER, () => {
-          map.getCanvas().style.cursor = "pointer";
-        });
-        map.on("mouseleave", CIRCLE_LAYER, () => {
-          map.getCanvas().style.cursor = "";
-        });
-
-        requestAnimationFrame(() => {
-          if (cancelled) return;
-          map.resize();
-          setMapStatus("ready");
-        });
-      });
-
-      // MapLibre also emits "error" for non-fatal resource failures (for example a
-      // missing tile). Only a failure before the first successful load should take
-      // over the whole map with the error state.
-      map.on("error", () => {
-        if (cancelled || mapLoaded) return;
-        setMapStatus("error");
-        setMapError(
-          "The map style could not be loaded. Check the map style configuration and connection.",
+        setFiltersStatus("ready");
+      })
+      .catch((error) => {
+        if (
+          !active ||
+          controller.signal.aborted ||
+          error?.name === "AbortError"
+        ) {
+          return;
+        }
+        setFiltersError(
+          error?.message || "Could not load filter options. Please try again.",
         );
+        setFiltersStatus("error");
       });
-
-      let resizeFrame = null;
-      const resizeMap = () => {
-        if (resizeFrame !== null) cancelAnimationFrame(resizeFrame);
-        resizeFrame = requestAnimationFrame(() => {
-          resizeFrame = null;
-          if (!cancelled) map.resize();
-        });
-      };
-
-      resizeObserverRef.current = new ResizeObserver(resizeMap);
-      resizeObserverRef.current.observe(mapContainerRef.current);
-      window.addEventListener("resize", resizeMap);
-
-      resizeCleanup = () => {
-        window.removeEventListener("resize", resizeMap);
-        if (resizeFrame !== null) cancelAnimationFrame(resizeFrame);
-      };
-    } catch (error) {
-      if (!cancelled) {
-        setMapStatus("error");
-        setMapError(
-          error instanceof Error
-            ? `The map could not be initialized: ${error.message}`
-            : "The map could not be initialized.",
-        );
-      }
-    }
 
     return () => {
-      cancelled = true;
-      resizeCleanup?.();
-      resizeObserverRef.current?.disconnect();
-      resizeObserverRef.current = null;
-      mapRef.current?.remove();
-      mapRef.current = null;
-      initAttemptRef.current = false;
+      active = false;
+      controller.abort();
     };
+  }, [refreshToken, filtersRetryToken]);
+
+  // Load the current bounded page of eligible public profiles. Changing
+  // filters aborts any in-flight request and ignores stale responses.
+  useEffect(() => {
+    const controller = new AbortController();
+    const sequence = ++requestSequenceRef.current;
+    const isCurrent = () =>
+      !controller.signal.aborted && sequence === requestSequenceRef.current;
+
+    setUsersStatus("loading");
+    setUsersError("");
+
+    getMapUsers(
+      {
+        ...filters,
+        page,
+        size: MAP_PAGE_SIZE,
+      },
+      { signal: controller.signal },
+    )
+      .then((result) => {
+        if (!isCurrent()) return;
+        setUsers(Array.isArray(result.users) ? result.users : []);
+        setPageMeta({
+          page: Number.isInteger(result.page) ? result.page : page,
+          size: Number.isInteger(result.size) ? result.size : MAP_PAGE_SIZE,
+          totalElements: Number.isFinite(result.totalElements)
+            ? result.totalElements
+            : 0,
+          totalPages: Number.isInteger(result.totalPages)
+            ? result.totalPages
+            : 0,
+          hasMore: Boolean(result.hasMore),
+        });
+        setUsersStatus("ready");
+        refreshPendingRef.current = false;
+      })
+      .catch((error) => {
+        if (
+          controller.signal.aborted ||
+          sequence !== requestSequenceRef.current ||
+          error?.name === "AbortError"
+        ) {
+          return;
+        }
+        setUsers([]);
+        setUsersError(
+          error?.message || "Could not load community profiles. Please try again.",
+        );
+        setUsersStatus("error");
+        refreshPendingRef.current = false;
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [
+    filters.accountType,
+    filters.country,
+    filters.state,
+    filters.city,
+    filters.technology,
+    filters.search,
+    page,
+    refreshToken,
+  ]);
+
+  // Keep the selected card consistent with the current result page.
+  useEffect(() => {
+    if (
+      selectedPublicId &&
+      usersStatus === "ready" &&
+      !users.some((user) => user.publicId === selectedPublicId)
+    ) {
+      setSelectedPublicId("");
+    }
+  }, [users, usersStatus, selectedPublicId]);
+
+  const selectedUser =
+    users.find((user) => user.publicId === selectedPublicId) || null;
+
+  const hasActiveFilters = Boolean(
+    filters.accountType ||
+      filters.country ||
+      filters.state ||
+      filters.city ||
+      filters.technology ||
+      filters.search.trim(),
+  );
+  const activeFilterCount = [
+    filters.accountType,
+    filters.country,
+    filters.state,
+    filters.city,
+    filters.technology,
+    filters.search.trim(),
+  ].filter(Boolean).length;
+
+  const handleFilterChange = useCallback((name, value) => {
+    setFilters((previous) => {
+      const next = { ...previous, [name]: value };
+      if (name === "country") {
+        next.state = "";
+        next.city = "";
+      } else if (name === "state") {
+        next.city = "";
+      }
+      return next;
+    });
+    setPage(0);
+    setSelectedPublicId("");
   }, []);
 
-  // Filter options. Re-fetched when the country changes or the user retries.
-  useEffect(() => {
-    const controller = new AbortController();
-    getFilterOptions({ country: selectedCountry || undefined, signal: controller.signal })
-      .then((options) => {
-        setFilterOptions({
-          countries: options.countries || [],
-          states: options.states || [],
-        });
-        setSelectedState((current) => (
-          current && !(options.states || []).some((state) => state.id === current)
-            ? ""
-            : current
-        ));
-      })
-      .catch((error) => {
-        if (error?.name === "AbortError") return;
-        // Filter options are non-fatal; aggregates still render with an empty selector.
-      });
-    return () => controller.abort();
-  }, [selectedCountry, retryToken]);
+  const handleClearFilters = useCallback(() => {
+    setFilters({ ...EMPTY_FILTERS });
+    setPage(0);
+    setSelectedPublicId("");
+  }, []);
 
-  // Aggregate data. A new request cancels the previous one so rapid filter changes
-  // never render a stale response.
-  useEffect(() => {
-    const controller = new AbortController();
-    setDataStatus("loading");
-    setDataError("");
+  const handleRefresh = useCallback(() => {
+    if (refreshPendingRef.current || usersStatus === "loading") return;
+    refreshPendingRef.current = true;
+    setRefreshToken((token) => token + 1);
+  }, [usersStatus]);
 
-    getCommunityAggregates({
-      country: selectedCountry || undefined,
-      state: selectedState || undefined,
-      role: selectedRole || undefined,
-      signal: controller.signal,
-    })
-      .then((response) => {
-        setAggregates(response);
-        setDataStatus((response.groups || []).length ? "ready" : "empty");
-      })
-      .catch((error) => {
-        if (error?.name === "AbortError") return;
-        setDataError(error?.message || "The aggregate distribution service could not be reached.");
-        setDataStatus("error");
-      });
+  const handleSelectUser = useCallback((user) => {
+    setSelectedPublicId(user?.publicId || "");
+  }, []);
 
-    return () => controller.abort();
-  }, [selectedCountry, selectedState, selectedRole, retryToken]);
-
-  // Push aggregate features into MapLibre.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || mapStatus !== "ready") return;
-    const source = map.getSource(SOURCE_ID);
-    if (source) {
-      source.setData(toFeatureCollection(aggregates?.groups));
+  const handleCenterOnMyLocation = () => {
+    const geolocation =
+      typeof navigator !== "undefined" ? navigator.geolocation : null;
+    if (!geolocation || typeof geolocation.getCurrentPosition !== "function") {
+      setLocationStatus(
+        "Your browser does not support location centering. You can still browse the map.",
+      );
+      return;
     }
-  }, [aggregates, mapStatus]);
 
-  const retry = useCallback(() => setRetryToken((value) => value + 1), []);
-
-  const handleCountryChange = (event) => {
-    setSelectedCountry(event.target.value);
-    setSelectedState("");
+    setLocationStatus("Finding your approximate location…");
+    geolocation.getCurrentPosition(
+      (position) => {
+        const latitude = toFiniteCoordinate(position?.coords?.latitude);
+        const longitude = toFiniteCoordinate(position?.coords?.longitude);
+        if (
+          !Number.isFinite(latitude) ||
+          !Number.isFinite(longitude) ||
+          latitude < -90 ||
+          latitude > 90 ||
+          longitude < -180 ||
+          longitude > 180
+        ) {
+          setLocationStatus("Could not read a valid location from this browser.");
+          return;
+        }
+        locationTokenRef.current += 1;
+        setLocationFocus({
+          latitude,
+          longitude,
+          token: locationTokenRef.current,
+        });
+        setLocationStatus(
+          "Centered on your location. This position is not saved or shared.",
+        );
+      },
+      (error) => {
+        if (error?.code === 1) {
+          setLocationStatus(
+            "Location permission was denied. You can still browse the map.",
+          );
+        } else {
+          setLocationStatus(
+            "Could not determine your location. Please try again.",
+          );
+        }
+      },
+      {
+        enableHighAccuracy: false,
+        timeout: 8000,
+        maximumAge: 300000,
+      },
+    );
   };
 
-  const snapshotLabel = aggregates?.snapshotAt
-    ? `Snapshot ${new Date(aggregates.snapshotAt).toLocaleTimeString()}`
-    : "";
+  const resultCountText =
+    usersStatus === "loading"
+      ? "Loading profiles…"
+      : usersStatus === "error"
+        ? "Profiles unavailable"
+        : `${pageMeta.totalElements} ${
+            pageMeta.totalElements === 1 ? "profile" : "profiles"
+          } found${hasActiveFilters ? " matching your filters" : ""}`;
+
+  const rangeStart =
+    pageMeta.totalElements === 0
+      ? 0
+      : pageMeta.page * pageMeta.size + 1;
+  const rangeEnd = Math.min(
+    pageMeta.totalElements,
+    (pageMeta.page + 1) * pageMeta.size,
+  );
 
   return (
-    <>
-      <div className="aur" aria-hidden="true">
-        <i />
-        <i />
-        <u className="sd a" />
-        <u className="sd b" />
-        <u className="sd c" />
-        <u className="sd d" />
-      </div>
+    <main className="mpage">
+      <div className="wrap">
+        <header className="m-head">
+          <div className="eb">
+            <b /> GEOSPATIALS COMMUNITY
+          </div>
+          <h1>Community discovery map</h1>
+          <p>
+            Explore verified GEOSPATIALS V2 members who chose to appear on the
+            public map. Filter by account type, location and technology to find
+            learners, trainers, partners and academia.
+          </p>
+        </header>
 
-      <main className="mpage">
-        <div className="wrap">
-          <header className="m-head">
-            <div className="eb"><b />GEOSPATIALS</div>
-            <h1>Community Map</h1>
-            <p>
-              Explore aggregated community distribution while respecting member privacy.
-              Counts are shown as bands and individual member discovery is not enabled.
-            </p>
-          </header>
+        <div className="map-privacy-note">
+          <strong>Privacy first.</strong> Profiles appear only after explicit
+          opt-in. Map pins use backend-derived state or country approximations
+          and never show exact locations, addresses, email addresses or phone
+          numbers.
+        </div>
 
-          <section className="m-layout" aria-label="Community map">
-            <aside className="m-filters glass" aria-label="Map filters">
-              <h2>Filters</h2>
+        <div className="map-layout">
+          <MapFilters
+            filters={filterOptions}
+            values={filters}
+            onChange={handleFilterChange}
+            onClear={handleClearFilters}
+            hasActiveFilters={hasActiveFilters}
+            filtersLoading={filtersStatus === "loading"}
+            filtersError={filtersError}
+            onRetryFilters={() => setFiltersRetryToken((token) => token + 1)}
+            mobileOpen={mobileFiltersOpen}
+            onCloseMobile={() => setMobileFiltersOpen(false)}
+          />
 
-              <fieldset>
-                <legend>Category</legend>
-                <div className="m-category-list">
-                  {CATEGORIES.map((category) => (
-                    <label className="m-category" key={category.value || "all"}>
-                      <input
-                        type="radio"
-                        name="map-category"
-                        value={category.value}
-                        checked={selectedRole === category.value}
-                        onChange={() => setSelectedRole(category.value)}
-                      />
-                      <span>{category.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
+          {mobileFiltersOpen && (
+            <button
+              type="button"
+              className="map-filters-backdrop"
+              aria-label="Close filters"
+              onClick={() => setMobileFiltersOpen(false)}
+            />
+          )}
 
-              <fieldset>
-                <legend>Geography</legend>
-                <label>
-                  Country
-                  <select
-                    aria-label="Country"
-                    value={selectedCountry}
-                    onChange={handleCountryChange}
-                  >
-                    <option value="">All available countries</option>
-                    {filterOptions.countries.map((country) => (
-                      <option key={country.id} value={country.id}>{country.name}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  State / UT
-                  <select
-                    aria-label="State or union territory"
-                    value={selectedState}
-                    onChange={(event) => setSelectedState(event.target.value)}
-                    disabled={!selectedCountry}
-                  >
-                    <option value="">
-                      {selectedCountry ? "All states and UTs" : "Select a country first"}
-                    </option>
-                    {filterOptions.states.map((state) => (
-                      <option key={state.id} value={state.id}>{state.name}</option>
-                    ))}
-                  </select>
-                </label>
-              </fieldset>
-            </aside>
+          <section className="map-column" aria-labelledby="map-results-heading">
+            <h2 id="map-results-heading" className="sr-only">
+              Community map results
+            </h2>
 
-            <div className="m-map-column">
-              <div className="m-map-frame glass">
-                <div
-                  ref={mapContainerRef}
-                  className="m-map"
-                  role="application"
-                  aria-label="Interactive community distribution map"
+            <div className="map-toolbar">
+              <div className="map-toolbar-summary">
+                <p
+                  className="map-result-count"
+                  role="status"
+                  aria-live="polite"
+                >
+                  {resultCountText}
+                </p>
+                {usersStatus === "ready" && pageMeta.totalElements > 0 && (
+                  <span className="map-result-range">
+                    Showing {rangeStart}–{rangeEnd} of {pageMeta.totalElements}
+                  </span>
+                )}
+              </div>
+
+              <div className="map-toolbar-actions">
+                <button
+                  type="button"
+                  className="map-filter-toggle"
+                  aria-expanded={mobileFiltersOpen}
+                  aria-controls="map-filters"
+                  onClick={() => setMobileFiltersOpen((open) => !open)}
+                >
+                  Filters
+                  {activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+                </button>
+                <button
+                  type="button"
+                  className="map-toolbar-btn"
+                  onClick={handleCenterOnMyLocation}
+                >
+                  Center on my location
+                </button>
+                <button
+                  type="button"
+                  className="map-toolbar-btn"
+                  onClick={handleRefresh}
+                  disabled={usersStatus === "loading"}
+                >
+                  Refresh
+                </button>
+              </div>
+            </div>
+
+            {locationStatus && (
+              <p className="map-location-status" role="status">
+                {locationStatus}
+              </p>
+            )}
+
+            <div className="map-panel">
+              <div className="map-canvas-wrap">
+                <GoogleMapView
+                  users={users}
+                  selectedUser={selectedUser}
+                  onSelectUser={handleSelectUser}
+                  locationFocus={locationFocus}
                 />
 
-                {mapStatus === "loading" && (
-                  <div className="m-overlay" role="status" aria-live="polite">
-                    <span className="m-spinner" aria-hidden="true" />
-                    <strong>Preparing map</strong>
+                {usersStatus === "loading" && (
+                  <div className="map-data-state" role="status">
+                    <span className="map-spinner" aria-hidden="true" />
+                    <h2>Loading community profiles…</h2>
+                    <p>Finding opted-in members for this view.</p>
                   </div>
                 )}
 
-                {mapStatus === "ready" && dataStatus === "loading" && (
-                  <div className="m-overlay" role="status" aria-live="polite">
-                    <span className="m-spinner" aria-hidden="true" />
-                    <strong>Loading community distribution</strong>
-                  </div>
-                )}
-
-                {mapStatus === "ready" && dataStatus === "empty" && (
-                  <div className="m-overlay m-state" role="status" aria-live="polite">
-                    <span className="m-state-icon" aria-hidden="true">◎</span>
-                    <strong>No privacy-safe community data yet</strong>
-                    <p>
-                      Community distribution appears only after members give explicit
-                      aggregate consent and a country or state reaches the minimum cohort.
-                    </p>
-                  </div>
-                )}
-
-                {mapStatus === "ready" && dataStatus === "error" && (
-                  <div className="m-overlay m-state m-error" role="alert">
-                    <strong>Community data unavailable</strong>
-                    <p>{dataError}</p>
-                    <button className="btn sm m-retry" type="button" onClick={retry}>
+                {usersStatus === "error" && (
+                  <div
+                    className="map-data-state map-data-state--error"
+                    role="alert"
+                  >
+                    <span className="map-state-icon" aria-hidden="true">
+                      !
+                    </span>
+                    <h2>Community profiles unavailable</h2>
+                    <p>{usersError}</p>
+                    <button
+                      type="button"
+                      className="map-state-btn"
+                      onClick={handleRefresh}
+                    >
                       Try again
                     </button>
                   </div>
                 )}
 
-                {mapStatus === "error" && (
-                  <div className="m-overlay m-state m-error" role="alert">
-                    <strong>Map unavailable</strong>
-                    <p>{mapError}</p>
+                {usersStatus === "ready" && users.length === 0 && (
+                  <div className="map-data-state map-data-state--empty">
+                    <span className="map-state-icon" aria-hidden="true">
+                      ◎
+                    </span>
+                    <h2>
+                      {hasActiveFilters
+                        ? "No profiles match these filters"
+                        : "No profiles on the map yet"}
+                    </h2>
+                    <p>
+                      {hasActiveFilters
+                        ? "Try clearing a filter or widening your search."
+                        : "Verified members appear here only after they explicitly opt in from their profile."}
+                    </p>
+                    {hasActiveFilters && (
+                      <button
+                        type="button"
+                        className="map-state-btn"
+                        onClick={handleClearFilters}
+                      >
+                        Clear filters
+                      </button>
+                    )}
                   </div>
                 )}
-              </div>
 
-              <div className="m-legend glass" aria-label="Map legend">
-                <h2>Legend</h2>
-                <div className="m-legend-items">
-                  {CATEGORIES.filter((category) => category.value).map((category) => (
-                    <span key={category.value}>
-                      <i className={`m-dot m-dot-${category.value.toLowerCase()}`} />
-                      {category.label}
-                    </span>
-                  ))}
-                </div>
-                <p>
-                  Marker size reflects the privacy-safe count band. Individual members
-                  and exact locations are never displayed.
-                  {snapshotLabel ? ` ${snapshotLabel}.` : ""}
-                </p>
+                {selectedUser && (
+                  <MapUserCard
+                    user={selectedUser}
+                    onClose={() => setSelectedPublicId("")}
+                  />
+                )}
+
+                <MapLegend />
               </div>
             </div>
+
+            {(pageMeta.totalPages > 1 || pageMeta.page > 0) &&
+              usersStatus === "ready" && (
+                <nav className="map-pagination" aria-label="Map results pages">
+                  <button
+                    type="button"
+                    onClick={() => setPage((current) => Math.max(0, current - 1))}
+                    disabled={pageMeta.page <= 0 || usersStatus === "loading"}
+                  >
+                    Previous
+                  </button>
+                  <span>
+                    Page {Math.min(pageMeta.page + 1, Math.max(1, pageMeta.totalPages))} of{" "}
+                    {Math.max(1, pageMeta.totalPages)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPage((current) => current + 1)}
+                    disabled={!pageMeta.hasMore || usersStatus === "loading"}
+                  >
+                    Next
+                  </button>
+                </nav>
+              )}
           </section>
         </div>
-      </main>
-
-      <SiteFooter />
-    </>
+      </div>
+    </main>
   );
 }

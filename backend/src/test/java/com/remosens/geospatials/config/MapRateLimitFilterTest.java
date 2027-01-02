@@ -61,6 +61,16 @@ class MapRateLimitFilterTest {
     }
 
     @Test
+    void v2MapReadEndpointsAreLimitedAndUseSeparateClientWindows() throws Exception {
+        MapRateLimitFilter filter = filter(1, 5, "");
+
+        assertEquals(200, invokePath(filter, "1.2.3.4", "/api/v2/map/users").getStatus());
+        assertEquals(429, invokePath(filter, "1.2.3.4", "/api/v2/map/filters").getStatus());
+        assertEquals(200, invokePath(filter, "5.6.7.8", "/api/v2/map/users/abc").getStatus());
+        assertEquals(429, invokePath(filter, "5.6.7.8", "/api/v2/map/users/abc").getStatus());
+    }
+
+    @Test
     void nonAggregateRequestsAreNotLimited() throws Exception {
         MapRateLimitFilter filter = filter(1, 5, "");
 
@@ -78,8 +88,23 @@ class MapRateLimitFilterTest {
             MapRateLimitFilter filter,
             String remoteAddr,
             String forwardedFor) throws Exception {
+        return invokePath(filter, remoteAddr, "/api/v1/map/aggregates", forwardedFor);
+    }
 
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/map/aggregates");
+    private MockHttpServletResponse invokePath(
+            MapRateLimitFilter filter,
+            String remoteAddr,
+            String path) throws Exception {
+        return invokePath(filter, remoteAddr, path, null);
+    }
+
+    private MockHttpServletResponse invokePath(
+            MapRateLimitFilter filter,
+            String remoteAddr,
+            String path,
+            String forwardedFor) throws Exception {
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
         request.setRemoteAddr(remoteAddr);
         if (forwardedFor != null) {
             request.addHeader("X-Forwarded-For", forwardedFor);

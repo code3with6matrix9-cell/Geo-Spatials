@@ -21,9 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Rehearses V2-V9 on disposable PostgreSQL databases. This verifies that a
+ * Rehearses V2-V10 on disposable PostgreSQL databases. This verifies that a
  * fresh migration succeeds and that pre-existing incompatible tables or
- * indexes fail loudly instead of silently bypassing V7/V8/V9 constraints.
+ * indexes fail loudly instead of silently bypassing V7/V8/V9/V10 constraints.
  */
 @Testcontainers(disabledWithoutDocker = true)
 class V2MigrationPostgresIntegrationTest {
@@ -38,14 +38,14 @@ class V2MigrationPostgresIntegrationTest {
                     .withPassword("postgres");
 
     @Test
-    void freshMigrationSucceedsThroughV9WithRequiredConstraintsAndIndexes()
+    void freshMigrationSucceedsThroughV10WithRequiredConstraintsAndIndexes()
             throws Exception {
         String url = createFreshDatabase("fresh");
 
         migrate(url, null);
 
         try (Connection connection = connection(url)) {
-            assertEquals(9, latestMigrationVersion(connection));
+            assertEquals(10, latestMigrationVersion(connection));
             assertTrue(tableExists(connection, "users"));
             assertTrue(tableExists(connection, "email_verification_tokens"));
             assertTrue(tableExists(connection, "email_delivery_outbox"));

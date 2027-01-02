@@ -45,6 +45,7 @@ function baseProfile(overrides = {}) {
     updatedAt: null,
     consentToContact: false,
     notifyOnLaunch: true,
+    mapVisible: false,
     technologies: [],
     location: null,
     currentStatus: null,
@@ -237,6 +238,7 @@ describe("ProfileCompletionPage", () => {
     expect(JSON.parse(putInit.body)).toEqual({
       consentToContact: true,
       notifyOnLaunch: true,
+      mapVisible: false,
       technologies: ["GIS"],
       currentStatus: "WORKING_PROFESSIONAL",
       institution: "Test College",
@@ -271,6 +273,44 @@ describe("ProfileCompletionPage", () => {
     expect(screen.getByLabelText(/College, university or organisation/i)).toHaveValue(
       "Test College",
     );
+  });
+
+  it("defaults map visibility off, opts in only when selected, and shows the saved map summary", async () => {
+    const user = userEvent.setup();
+    const saved = savedLearnerProfile({ mapVisible: true });
+    fetch
+      .mockResolvedValueOnce(jsonResponse(apiResponse(baseProfile())))
+      .mockResolvedValueOnce(jsonResponse(CSRF_BODY))
+      .mockResolvedValueOnce(jsonResponse(apiResponse(saved)));
+
+    render(<ProfileCompletionPage />);
+    await screen.findByRole("heading", { name: "Your Learner profile" });
+    const mapCheckbox = screen.getByRole("checkbox", {
+      name: /Show my profile on the public community map/i,
+    });
+    expect(mapCheckbox).not.toBeChecked();
+    expect(
+      screen.getByText(/Off by default\. When enabled/i),
+    ).toBeInTheDocument();
+
+    await fillLearnerForm(user);
+    await user.click(mapCheckbox);
+    expect(mapCheckbox).toBeChecked();
+    // Contact consent remains its own independent required setting.
+    expect(
+      screen.getByRole("checkbox", { name: /I agree to be contacted/i }),
+    ).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "Complete Profile" }));
+    await screen.findByRole("heading", { name: "Profile saved successfully" });
+
+    const putBody = JSON.parse(fetch.mock.calls[2][1].body);
+    expect(putBody.mapVisible).toBe(true);
+    expect(putBody.consentToContact).toBe(true);
+    expect(screen.getByText("Community map visibility")).toBeInTheDocument();
+    expect(
+      screen.getByText("Visible (approximate location only)"),
+    ).toBeInTheDocument();
   });
 
   it("loads an already saved profile into editable mode when returning to /profile/complete", async () => {

@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MapServiceError,
-  getCommunityAggregates,
-  getFilterOptions,
+  getMapFilters,
+  getMapUser,
+  getMapUsers,
 } from "./mapService.js";
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8080").replace(/\/$/, "");
-const AGGREGATES_URL = `${API_BASE_URL}/api/v1/map/aggregates`;
-const FILTER_OPTIONS_URL = `${API_BASE_URL}/api/v1/map/filter-options`;
+
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8080"
+).replace(/\/$/, "");
+const MAP_API = `${API_BASE_URL}/api/v2/map`;
 
 function jsonResponse(payload, { ok = true, status = 200 } = {}) {
   return {
@@ -25,58 +28,132 @@ describe("mapService", () => {
     vi.restoreAllMocks();
   });
 
-  it("requests the unfiltered aggregates endpoint by default", async () => {
-    const payload = { level: "COUNTRY", groups: [] };
-    fetch.mockResolvedValue(jsonResponse(payload));
+  it("requests the bounded default V2 users page and unwraps the API envelope", async () => {
+    const page = {
+      users: [{ publicId: "public-1", displayName: "Person Example" }],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+      hasMore: false,
+    };
+    fetch.mockResolvedValue(
+      jsonResponse({ success: true, message: "ok", data: page }),
+    );
 
-    const result = await getCommunityAggregates();
+    const result = await getMapUsers();
 
-    expect(fetch).toHaveBeenCalledWith(AGGREGATES_URL, {
-      signal: undefined,
-      headers: { Accept: "application/json" },
-    });
-    expect(result).toEqual(payload);
+    expect(fetch).toHaveBeenCalledWith(
+      `${MAP_API}/users?page=0&size=20`,
+      {
+        method: "GET",
+        signal: undefined,
+        headers: { Accept: "application/json" },
+      },
+    );
+    expect(result).toEqual(page);
+    expect(fetch.mock.calls[0][0]).not.toContain("/api/v1/map");
   });
 
-  it("serialises every supported aggregate filter", async () => {
-    fetch.mockResolvedValue(jsonResponse({ groups: [] }));
+  it("serialises every combined V2 map filter and pagination parameter", async () => {
+    fetch.mockResolvedValue(jsonResponse({ data: { users: [] } }));
 
-    await getCommunityAggregates({
-      country: "IN",
-      state: "UP",
-      role: "LEARNER",
-      level: "STATE",
+    await getMapUsers({
+      accountType: "TRAINER",
+      country: "India",
+      state: "Maharashtra",
+      city: "Pune",
+      technology: "GIS",
+      search: "spatial",
+      page: 2,
+      size: 50,
     });
 
     const [url] = fetch.mock.calls[0];
     expect(url).toBe(
-      `${AGGREGATES_URL}?country=IN&state=UP&role=LEARNER&level=STATE`,
+      `${MAP_API}/users?accountType=TRAINER&country=India&state=Maharashtra&city=Pune&technology=GIS&search=spatial&page=2&size=50`,
     );
   });
 
-  it("only sends the country filter to the filter-options endpoint", async () => {
-    fetch.mockResolvedValue(jsonResponse({ countries: [], states: [] }));
+  it("omits blank filters and normalises missing pagination fields", async () => {
+    fetch.mockResolvedValue(jsonResponse({ data: {} }));
 
-    await getFilterOptions({ country: "IN" });
+    const result = await getMapUsers({
+      accountType: "  ",
+      country: "",
+      search: "   ",
+      page: 1,
+      size: 20,
+    });
 
-    const [url] = fetch.mock.calls[0];
-    expect(url).toBe(`${FILTER_OPTIONS_URL}?country=IN`);
+    expect(fetch.mock.calls[0][0]).toBe(
+      `${MAP_API}/users?page=1&size=20`,
+    );
+    expect(result).toEqual({
+      users: [],
+      page: 1,
+      size: 20,
+      totalElements: 0,
+      totalPages: 0,
+      hasMore: false,
+    });
+  });
+
+  it("loads public filter options from the V2 filters endpoint", async () => {
+    const filters = {
+      accountTypes: ["LEARNER", "TRAINER"],
+      countries: ["India"],
+      states: [{ country: "India", name: "Maharashtra" }],
+      cities: [{ country: "India", state: "Maharashtra", name: "Pune" }],
+      technologies: ["GIS"],
+    };
+    fetch.mockResolvedValue(jsonResponse({ data: filters }));
+
+    const result = await getMapFilters();
+
+    expect(fetch).toHaveBeenCalledWith(`${MAP_API}/filters`, {
+      method: "GET",
+      signal: undefined,
+      headers: { Accept: "application/json" },
+    });
+    expect(result).toEqual(filters);
+  });
+
+  it("loads one public profile by opaque public id and encodes the path", async () => {
+    fetch.mockResolvedValue(
+      jsonResponse({ data: { publicId: "abc/123", displayName: "Test" } }),
+    );
+
+    const result = await getMapUser("abc/123");
+
+    expect(fetch.mock.calls[0][0]).toBe(`${MAP_API}/users/abc%2F123`);
+    expect(result.publicId).toBe("abc/123");
+  });
+
+  it("rejects a blank public id before making a request", async () => {
+    await expect(getMapUser("  ")).rejects.toMatchObject({
+      name: "MapServiceError",
+      status: 400,
+      code: "invalid-argument",
+    });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("maps HTTP 429 to a rate-limit error without retrying", async () => {
     fetch.mockResolvedValue(jsonResponse({}, { ok: false, status: 429 }));
 
-    await expect(getCommunityAggregates()).rejects.toMatchObject({
+    await expect(getMapUsers()).rejects.toMatchObject({
       name: "MapServiceError",
       status: 429,
       code: "rate-limited",
     });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("maps network failures to a friendly service error", async () => {
     fetch.mockRejectedValue(new TypeError("Failed to fetch"));
 
-    await expect(getCommunityAggregates()).rejects.toMatchObject({
+    await expect(getMapUsers()).rejects.toMatchObject({
       name: "MapServiceError",
       code: "network",
       status: null,
@@ -88,28 +165,37 @@ describe("mapService", () => {
     abortError.name = "AbortError";
     fetch.mockRejectedValue(abortError);
 
-    await expect(getCommunityAggregates()).rejects.toBe(abortError);
+    await expect(getMapUsers()).rejects.toBe(abortError);
   });
 
   it("uses the server message for other error responses", async () => {
     fetch.mockResolvedValue(
-      jsonResponse({ message: "Map service warming up" }, { ok: false, status: 503 }),
+      jsonResponse(
+        { success: false, message: "Map service warming up" },
+        { ok: false, status: 503 },
+      ),
     );
 
-    await expect(getCommunityAggregates()).rejects.toMatchObject({
+    await expect(getMapUsers()).rejects.toMatchObject({
       name: "MapServiceError",
       status: 503,
-      code: "request-failed",
+      code: "server-error",
       message: "Map service warming up",
     });
   });
 
-  it("marks 404 responses as not-found", async () => {
-    fetch.mockResolvedValue(jsonResponse({}, { ok: false, status: 404 }));
+  it("marks 404 responses as not-found and invalid requests as invalid-request", async () => {
+    fetch
+      .mockResolvedValueOnce(jsonResponse({}, { ok: false, status: 404 }))
+      .mockResolvedValueOnce(jsonResponse({}, { ok: false, status: 400 }));
 
-    await expect(getCommunityAggregates()).rejects.toMatchObject({
+    await expect(getMapUser("missing")).rejects.toMatchObject({
       code: "not-found",
       status: 404,
+    });
+    await expect(getMapUsers()).rejects.toMatchObject({
+      code: "invalid-request",
+      status: 400,
     });
   });
 

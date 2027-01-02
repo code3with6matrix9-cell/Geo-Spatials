@@ -46,6 +46,7 @@ export default function ProfileCompletionStatus({ profile, message, onEdit }) {
     ? LOCATION_SOURCE_LABELS[location.source] || location.source
     : "Not provided";
   const capturedLabel = formatCapturedAt(location?.capturedAt);
+  const locationResolvable = location?.city || location?.state;
 
   return (
     <section
@@ -78,6 +79,16 @@ export default function ProfileCompletionStatus({ profile, message, onEdit }) {
           <div>
             <dt>Consent to contact</dt>
             <dd>{profile?.consentToContact ? "Yes" : "No"}</dd>
+          </div>
+          <div>
+            <dt>Community map visibility</dt>
+            <dd>
+              {profile?.mapVisible
+                ? (locationResolvable
+                    ? "Visible (approximate location only)"
+                    : "Visible – location not yet resolvable for the public map")
+                : "Hidden"}
+            </dd>
           </div>
           {summaryFields.map((field) => (
             <div key={field.key}>

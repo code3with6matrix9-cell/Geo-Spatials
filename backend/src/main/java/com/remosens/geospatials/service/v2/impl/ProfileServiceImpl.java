@@ -10,6 +10,7 @@ import com.remosens.geospatials.exception.v2.ProfileValidationException;
 import com.remosens.geospatials.repository.v2.UserProfileRepository;
 import com.remosens.geospatials.service.v2.ProfileService;
 import com.remosens.geospatials.service.v2.ProfileValidator;
+import com.remosens.geospatials.service.v2.PublicMapLocationResolver;
 import com.remosens.geospatials.service.v2.V2SessionService;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.core.Authentication;
@@ -38,17 +39,20 @@ public class ProfileServiceImpl implements ProfileService {
     private final V2SessionService sessionService;
     private final UserProfileRepository profileRepository;
     private final ProfileValidator validator;
+    private final PublicMapLocationResolver publicMapLocationResolver;
     private final Clock clock;
 
     public ProfileServiceImpl(
             V2SessionService sessionService,
             UserProfileRepository profileRepository,
             ProfileValidator validator,
+            PublicMapLocationResolver publicMapLocationResolver,
             @Qualifier("verificationClock") Clock clock
     ) {
         this.sessionService = sessionService;
         this.profileRepository = profileRepository;
         this.validator = validator;
+        this.publicMapLocationResolver = publicMapLocationResolver;
         this.clock = clock;
     }
 
@@ -86,7 +90,7 @@ public class ProfileServiceImpl implements ProfileService {
                     return created;
                 });
 
-        applyRequest(profile, request);
+        applyRequest(profile, request, now);
         if (!profile.isProfileCompleted() || profile.getCompletedAt() == null) {
             profile.setCompletedAt(now);
         }
@@ -102,7 +106,8 @@ public class ProfileServiceImpl implements ProfileService {
 
     private void applyRequest(
             UserProfile profile,
-            ProfileUpdateRequest request
+            ProfileUpdateRequest request,
+            Instant now
     ) {
         LocationRequest location = request.location();
 
@@ -112,6 +117,7 @@ public class ProfileServiceImpl implements ProfileService {
                         ? true
                         : request.notifyOnLaunch()
         );
+        profile.setMapVisible(Boolean.TRUE.equals(request.mapVisible()));
 
         profile.setCountry(clean(location.country()));
         profile.setState(clean(location.state()));
@@ -155,6 +161,49 @@ public class ProfileServiceImpl implements ProfileService {
                 profile.getCollaborationInterests(),
                 request.collaborationInterests()
         );
+
+        updatePublicMapLocation(profile, now);
+    }
+
+    /**
+     * Public map coordinates are derived exclusively from validated canonical
+     * geography. They are recomputed on every profile save, and cleared when
+     * visibility is disabled or no valid approximation exists.
+     */
+    private void updatePublicMapLocation(
+            UserProfile profile,
+            Instant now
+    ) {
+        if (!profile.isMapVisible()) {
+            clearPublicMapLocation(profile);
+            return;
+        }
+
+        PublicMapLocationResolver.ResolvedPublicLocation resolved =
+                publicMapLocationResolver.resolve(
+                        profile.getCountry(),
+                        profile.getState()
+                );
+        if (resolved == null
+                || !PublicMapLocationResolver.isValidCoordinate(
+                        resolved.latitude(),
+                        resolved.longitude()
+                )) {
+            clearPublicMapLocation(profile);
+            return;
+        }
+
+        profile.setPublicLatitude(resolved.latitude());
+        profile.setPublicLongitude(resolved.longitude());
+        profile.setPublicLocationLevel(resolved.level());
+        profile.setPublicLocationResolvedAt(now);
+    }
+
+    private static void clearPublicMapLocation(UserProfile profile) {
+        profile.setPublicLatitude(null);
+        profile.setPublicLongitude(null);
+        profile.setPublicLocationLevel(null);
+        profile.setPublicLocationResolvedAt(null);
     }
 
     private static String clean(String value) {
@@ -187,6 +236,7 @@ public class ProfileServiceImpl implements ProfileService {
                     .mobileNumber(user.getMobileNumber())
                     .accountType(user.getAccountType())
                     .profileCompleted(false)
+                    .mapVisible(false)
                     .technologies(Set.of())
                     .teachingFormats(Set.of())
                     .sectors(Set.of())
@@ -229,6 +279,7 @@ public class ProfileServiceImpl implements ProfileService {
                 .updatedAt(profile.getUpdatedAt())
                 .consentToContact(profile.isConsentToContact())
                 .notifyOnLaunch(profile.isNotifyOnLaunch())
+                .mapVisible(profile.isMapVisible())
                 .technologies(copy(profile.getTechnologies()))
                 .location(location)
                 .currentStatus(profile.getCurrentStatus())

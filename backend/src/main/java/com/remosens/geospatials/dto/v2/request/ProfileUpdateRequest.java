@@ -44,6 +44,12 @@ public record ProfileUpdateRequest(
 
         Boolean notifyOnLaunch,
 
+        /**
+         * Explicit opt-in for the public discovery map. Defaults to false and
+         * is independent of consentToContact/notifyOnLaunch.
+         */
+        Boolean mapVisible,
+
         Set<@NotNull(message = "Technology cannot be empty") Technology> technologies,
 
         // LEARNER

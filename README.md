@@ -10,17 +10,24 @@ Deployment notes, schema checks, environment-variable names, and rollback guidan
 - `backend/`: Spring Boot Java 21 API, PostgreSQL registration/gallery metadata and VPS file storage. Browser admin uses a session and CSRF; HTTP Basic remains for intended admin API clients.
 - PostgreSQL: create as a separate database service in the same Dokploy project.
 
-## Hybrid Community Map
+## V2 Public Discovery Map
 
-The map serves **country and state/UT aggregate bands only**. It never exposes
-individual members or member coordinates.
+The `/map` route is a Google Maps JavaScript API discovery experience for
+verified V2 profiles that explicitly opt in to `mapVisible`. It shows only
+backend-derived state/country approximations from canonical geography data and
+never private exact coordinates, contact details, or internal identifiers.
+Google Maps is loaded through `@vis.gl/react-google-maps` using the frontend
+build variable `VITE_GOOGLE_MAPS_API_KEY`; if the key is missing, the map shows
+a configuration error.
 
-- As-built schema, API contracts, privacy behavior, security model, test evidence,
-  local setup, environment variables, and blockers:
-  [`docs/HYBRID_COMMUNITY_MAP_IMPLEMENTATION.md`](./docs/HYBRID_COMMUNITY_MAP_IMPLEMENTATION.md)
+- V2 map schema, privacy rules, API contracts, Google Maps setup, and UX:
+  [`docs/V2_PUBLIC_MAP.md`](./docs/V2_PUBLIC_MAP.md)
 - Configuration by environment:
   [`docs/CONFIGURATION.md`](./docs/CONFIGURATION.md)
-- Historical decisions:
+- Legacy aggregate-only map implementation record (historical; `/api/v1/map/**`
+  endpoints remain for compatibility but `/map` no longer calls them):
+  [`docs/HYBRID_COMMUNITY_MAP_IMPLEMENTATION.md`](./docs/HYBRID_COMMUNITY_MAP_IMPLEMENTATION.md)
+- Historical aggregate-map decisions:
   [`docs/HYBRID_COMMUNITY_MAP_PHASE0_DECISIONS.md`](./docs/HYBRID_COMMUNITY_MAP_PHASE0_DECISIONS.md)
 
 ## Local development
@@ -54,7 +61,12 @@ npm ci
 npm run dev
 ```
 
-The frontend defaults to `http://localhost:8080` for local API calls. Copy `frontend/.env.example` to `frontend/.env` only when overriding `VITE_API_BASE_URL` or `VITE_MAP_STYLE_URL`. Open `http://localhost:5173/map`.
+The frontend defaults to `http://localhost:8080` for local API calls. Copy
+`frontend/.env.example` to `frontend/.env` to set `VITE_GOOGLE_MAPS_API_KEY`
+(required to render the Google Map) or override `VITE_API_BASE_URL`. The key is
+browser-visible and must be restricted in Google Cloud to Maps JavaScript API
+and your allowed HTTP referrers; never commit a real key. Open
+`http://localhost:5173/map`.
 
 Enable `MAP_DEMO_DATA_ENABLED=true` only for local synthetic demos, never in production.
 
@@ -74,9 +86,10 @@ cd backend && ./scripts/test-with-testcontainers.sh -B test
 
 The Compose database is for local development only; Testcontainers creates isolated throwaway PostgreSQL databases for tests.
 
-The map is **not production-ready**. Dataset licensing and provenance approval,
-existing-database schema inventory and migration rehearsal, approved SMTP
-configuration if consent email is required, deployment-specific session/CORS/
+The map features are **not automatically production-ready**. Google Maps
+billing and restricted-key configuration, database migration rehearsal,
+dataset licensing and provenance approval, approved SMTP configuration if
+consent or verification email is required, deployment-specific session/CORS/
 trusted-proxy settings, and security, privacy, legal, load, and operational
 sign-off remain outstanding. The cache and rate limiter are in-memory and
 single-instance only; automated tests do not establish production readiness.

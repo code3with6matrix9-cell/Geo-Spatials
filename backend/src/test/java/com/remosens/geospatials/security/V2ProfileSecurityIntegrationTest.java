@@ -7,10 +7,14 @@ import com.remosens.geospatials.config.v2.VerificationTimeConfig;
 import com.remosens.geospatials.controller.AdminSessionController;
 import com.remosens.geospatials.controller.v2.EmailVerificationController;
 import com.remosens.geospatials.controller.v2.ProfileController;
+import com.remosens.geospatials.controller.v2.V2PublicMapController;
 import com.remosens.geospatials.controller.v2.V2AuthController;
 import com.remosens.geospatials.dto.v2.request.EmailVerificationRequest;
 import com.remosens.geospatials.dto.v2.request.ProfileUpdateRequest;
 import com.remosens.geospatials.dto.v2.response.ProfileResponse;
+import com.remosens.geospatials.dto.v2.response.PublicMapFiltersResponse;
+import com.remosens.geospatials.dto.v2.response.PublicMapUserResponse;
+import com.remosens.geospatials.dto.v2.response.PublicMapUsersResponse;
 import com.remosens.geospatials.dto.v2.response.VerificationResponse;
 import com.remosens.geospatials.entity.v2.User;
 import com.remosens.geospatials.enums.v2.AccountType;
@@ -19,6 +23,7 @@ import com.remosens.geospatials.repository.v2.UserRepository;
 import com.remosens.geospatials.security.v2.V2UserPrincipal;
 import com.remosens.geospatials.service.v2.EmailVerificationService;
 import com.remosens.geospatials.service.v2.ProfileService;
+import com.remosens.geospatials.service.v2.PublicMapService;
 import com.remosens.geospatials.service.v2.V2SessionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,6 +61,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = {
         ProfileController.class,
+        V2PublicMapController.class,
         EmailVerificationController.class,
         V2AuthController.class,
         AdminSessionController.class
@@ -74,6 +80,7 @@ class V2ProfileSecurityIntegrationTest {
     private static final String VALID_PROFILE_REQUEST = """
             {
               "consentToContact": true,
+              "mapVisible": true,
               "technologies": ["GIS"],
               "currentStatus": "WORKING_PROFESSIONAL",
               "institution": "Test College",
@@ -96,6 +103,9 @@ class V2ProfileSecurityIntegrationTest {
 
     @MockitoBean
     private EmailVerificationService emailVerificationService;
+
+    @MockitoBean
+    private PublicMapService publicMapService;
 
     @MockitoBean
     private UserRepository userRepository;
@@ -123,6 +133,7 @@ class V2ProfileSecurityIntegrationTest {
                 .profileCompleted(true)
                 .consentToContact(true)
                 .notifyOnLaunch(true)
+                .mapVisible(true)
                 .technologies(Set.of())
                 .teachingFormats(Set.of())
                 .sectors(Set.of())
@@ -245,7 +256,56 @@ class V2ProfileSecurityIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_PROFILE_REQUEST))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.profileCompleted").value(true));
+                .andExpect(jsonPath("$.data.profileCompleted").value(true))
+                .andExpect(jsonPath("$.data.mapVisible").value(true));
+    }
+
+    @Test
+    void publicMapGetsAreAnonymousButOtherMapMethodsAndPathsAreDenied() throws Exception {
+        UUID publicId = UUID.randomUUID();
+        when(publicMapService.getUsers(any())).thenReturn(
+                new PublicMapUsersResponse(List.of(), 0, 20, 0, 0, false)
+        );
+        when(publicMapService.getFilters()).thenReturn(
+                new PublicMapFiltersResponse(
+                        List.of(), List.of(), List.of(), List.of(), List.of()
+                )
+        );
+        when(publicMapService.getUser(publicId)).thenReturn(
+                new PublicMapUserResponse(
+                        publicId.toString(),
+                        "Person Example",
+                        AccountType.LEARNER,
+                        19.75,
+                        75.71,
+                        "India",
+                        "Maharashtra",
+                        "Pune",
+                        null,
+                        "Test College",
+                        null,
+                        List.of()
+                )
+        );
+
+        mockMvc.perform(get("/api/v2/map/users"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.users").isArray());
+        mockMvc.perform(get("/api/v2/map/filters"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v2/map/users/" + publicId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.publicId").value(publicId.toString()));
+
+        mockMvc.perform(post("/api/v2/map/users"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/v2/map/users/" + publicId))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v2/map/admin"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v2/map/users/" + publicId + "/private"))
+                .andExpect(status().isUnauthorized());
+        verify(publicMapService).getUsers(any());
     }
 
     @Test

@@ -39,7 +39,7 @@ class V9ProfileMigrationPostgresIntegrationTest {
     void freshDatabaseMigratesThroughV9WithRelationshipsAndLocationChecks()
             throws Exception {
         String url = createFreshDatabase("fresh_v9");
-        migrate(url, null);
+        migrate(url, "9");
 
         try (Connection connection = connection(url)) {
             assertEquals(9, latestMigrationVersion(connection));
@@ -172,7 +172,7 @@ class V9ProfileMigrationPostgresIntegrationTest {
             );
         }
 
-        migrate(url, null);
+        migrate(url, "9");
 
         try (Connection connection = connection(url)) {
             assertEquals(9, latestMigrationVersion(connection));

@@ -305,7 +305,7 @@ class MapAggregateIntegrationTest {
 
     @Test
     void freshFlywaySchemaCreatesRegistrationGalleryAndOutboxTablesAndValidates() {
-        assertEquals(9, jdbcTemplate.queryForObject(
+        assertEquals(10, jdbcTemplate.queryForObject(
                 "SELECT MAX(version::integer) FROM flyway_schema_history WHERE success = TRUE",
                 Integer.class));
         assertEquals(0L, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM user_profiles", Long.class));

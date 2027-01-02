@@ -61,6 +61,7 @@ export const EMPTY_LOCATION = {
 const EMPTY_FORM = {
   consentToContact: false,
   notifyOnLaunch: true,
+  mapVisible: false,
   technologies: [],
   currentStatus: "",
   institution: "",
@@ -141,6 +142,7 @@ export function formFromProfile(profile) {
       profile.notifyOnLaunch === null || profile.notifyOnLaunch === undefined
         ? true
         : Boolean(profile.notifyOnLaunch),
+    mapVisible: profile.mapVisible === true,
     technologies: asArray(profile.technologies),
     currentStatus: profile.currentStatus ?? "",
     institution: profile.institution ?? "",
@@ -226,6 +228,7 @@ export function buildProfilePayload(accountType, form) {
   const payload = {
     consentToContact: Boolean(form.consentToContact),
     notifyOnLaunch: Boolean(form.notifyOnLaunch),
+    mapVisible: Boolean(form.mapVisible),
     location: buildLocationPayload(form.location),
   };
 

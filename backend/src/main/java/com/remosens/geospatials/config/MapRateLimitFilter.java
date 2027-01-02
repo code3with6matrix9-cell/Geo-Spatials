@@ -21,7 +21,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Simple in-memory rate limit for the public aggregate endpoints.
+ * Simple in-memory rate limit for the public map endpoints (legacy aggregate
+ * reads and V2 public discovery reads).
  *
  * <p>The client key comes from {@link ClientIpResolver}; client-supplied
  * {@code X-Forwarded-For} is ignored unless the immediate peer is explicitly configured
@@ -57,7 +58,10 @@ public class MapRateLimitFilter extends OncePerRequestFilter {
         }
         String uri = request.getRequestURI();
         return !uri.equals("/api/v1/map/aggregates")
-                && !uri.equals("/api/v1/map/filter-options");
+                && !uri.equals("/api/v1/map/filter-options")
+                && !uri.equals("/api/v2/map/users")
+                && !uri.startsWith("/api/v2/map/users/")
+                && !uri.equals("/api/v2/map/filters");
     }
 
     @Override

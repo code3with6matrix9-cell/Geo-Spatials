@@ -138,6 +138,13 @@
   gap: 4px;
 }
 
+.profile-map-note {
+  margin: 2px 0 0 26px;
+  color: var(--register-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
 .profile-geo {
   display: grid;
   gap: 10px;

@@ -1,6 +1,12 @@
 # GEOSPATIALS Hybrid Community Map Architecture
 
-Status: historical architecture specification (partly superseded by the as-built implementation).
+Status: historical architecture specification (partly superseded by the as-built implementation and the V2 discovery map).
+
+> **Superseding note (2027-01-02):** The `/map` route now uses the V2 Google
+> Maps public discovery experience documented in
+> [V2_PUBLIC_MAP.md](./V2_PUBLIC_MAP.md). The MapLibre aggregate-only frontend
+> described below is historical; legacy `/api/v1/map/**` aggregate endpoints
+> remain for compatibility.
 
 > **Implementation status (2026-12-16):** This document is retained as the
 > architecture specification. Several statements below are now stale. In

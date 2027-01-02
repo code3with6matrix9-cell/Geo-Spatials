@@ -188,6 +188,7 @@ describe("full-replacement profile payloads", () => {
     expect(payload).toEqual({
       consentToContact: true,
       notifyOnLaunch: true,
+      mapVisible: false,
       technologies: ["GIS", "REMOTE_SENSING"],
       currentStatus: "WORKING_PROFESSIONAL",
       institution: "Test College",
@@ -272,6 +273,7 @@ describe("full-replacement profile payloads", () => {
     expect(trainer).toEqual({
       consentToContact: true,
       notifyOnLaunch: true,
+      mapVisible: false,
       technologies: ["GIS"],
       teachingFormats: ["COURSE"],
       designation: "Trainer",
@@ -298,6 +300,7 @@ describe("full-replacement profile payloads", () => {
     expect(partner).toEqual({
       consentToContact: true,
       notifyOnLaunch: true,
+      mapVisible: false,
       technologies: [],
       organisationName: "Org",
       organisationType: "COMPANY",
@@ -322,6 +325,7 @@ describe("full-replacement profile payloads", () => {
     expect(academia).toEqual({
       consentToContact: true,
       notifyOnLaunch: true,
+      mapVisible: false,
       institutionName: "Institute",
       institutionType: "UNIVERSITY",
       officialWebsite: null,
@@ -334,11 +338,30 @@ describe("full-replacement profile payloads", () => {
     expect(academia).not.toHaveProperty("designation");
   });
 
+  it("opts in to the public map only when mapVisible is true and keeps it independent of other flags", () => {
+    const form = {
+      ...learnerForm({ mapVisible: true }),
+      notifyOnLaunch: false,
+    };
+    const payload = buildProfilePayload("LEARNER", form);
+    expect(payload).toMatchObject({
+      consentToContact: true,
+      notifyOnLaunch: false,
+      mapVisible: true,
+    });
+
+    const defaultForm = createEmptyProfileForm();
+    expect(defaultForm.mapVisible).toBe(false);
+    expect(defaultForm.consentToContact).toBe(false);
+    expect(defaultForm.notifyOnLaunch).toBe(true);
+  });
+
   it("hydrates editable form state from a saved profile without losing optional data", () => {
     const form = formFromProfile({
       accountType: "TRAINER",
       consentToContact: true,
       notifyOnLaunch: false,
+      mapVisible: true,
       technologies: ["GIS", "LIDAR"],
       teachingFormats: ["WORKSHOP"],
       designation: "Senior Trainer",
@@ -362,6 +385,7 @@ describe("full-replacement profile payloads", () => {
     expect(form).toMatchObject({
       consentToContact: true,
       notifyOnLaunch: false,
+      mapVisible: true,
       technologies: ["GIS", "LIDAR"],
       teachingFormats: ["WORKSHOP"],
       designation: "Senior Trainer",

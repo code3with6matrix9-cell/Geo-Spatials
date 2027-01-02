@@ -19,10 +19,12 @@ import com.remosens.geospatials.enums.TeachingFormat;
 import com.remosens.geospatials.enums.Technology;
 import com.remosens.geospatials.enums.v2.AccountType;
 import com.remosens.geospatials.enums.v2.ProfileLocationSource;
+import com.remosens.geospatials.enums.v2.PublicMapLocationLevel;
 import com.remosens.geospatials.exception.v2.ProfileValidationException;
 import com.remosens.geospatials.repository.v2.UserProfileRepository;
 import com.remosens.geospatials.security.v2.V2UserPrincipal;
 import com.remosens.geospatials.service.v2.ProfileValidator;
+import com.remosens.geospatials.service.v2.PublicMapLocationResolver;
 import com.remosens.geospatials.service.v2.V2SessionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,6 +65,9 @@ class ProfileServiceImplTest {
     @Mock
     private UserProfileRepository profileRepository;
 
+    @Mock
+    private PublicMapLocationResolver publicMapLocationResolver;
+
     private ProfileServiceImpl service;
 
     @BeforeEach
@@ -71,6 +76,7 @@ class ProfileServiceImplTest {
                 sessionService,
                 profileRepository,
                 new ProfileValidator(),
+                publicMapLocationResolver,
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
     }
@@ -646,6 +652,116 @@ class ProfileServiceImplTest {
         );
 
         assertTrue(response.notifyOnLaunch());
+    }
+
+    @Test
+    void mapVisibilityDefaultsFalseAndStoresNoPublicCoordinates() {
+        User user = user(AccountType.LEARNER);
+        stubCreate(user);
+        ProfileUpdateRequest request = learnerRequest()
+                .mapVisible(null)
+                .build();
+
+        ProfileResponse response = service.upsertMyProfile(
+                authentication(user),
+                request
+        );
+
+        assertFalse(response.mapVisible());
+        ArgumentCaptor<UserProfile> captor =
+                ArgumentCaptor.forClass(UserProfile.class);
+        verify(profileRepository).saveAndFlush(captor.capture());
+        assertFalse(captor.getValue().isMapVisible());
+        assertEquals(null, captor.getValue().getPublicLatitude());
+        assertEquals(null, captor.getValue().getPublicLongitude());
+        assertEquals(null, captor.getValue().getPublicLocationLevel());
+        verify(publicMapLocationResolver, never()).resolve(any(), any());
+    }
+
+    @Test
+    void mapVisibilityOptInStoresBackendDerivedApproximation() {
+        User user = user(AccountType.LEARNER);
+        stubCreate(user);
+        when(publicMapLocationResolver.resolve("India", "Maharashtra"))
+                .thenReturn(new PublicMapLocationResolver.ResolvedPublicLocation(
+                        19.75,
+                        75.71,
+                        PublicMapLocationLevel.STATE
+                ));
+        ProfileUpdateRequest request = learnerRequest()
+                .mapVisible(true)
+                .build();
+
+        ProfileResponse response = service.upsertMyProfile(
+                authentication(user),
+                request
+        );
+
+        assertTrue(response.mapVisible());
+        ArgumentCaptor<UserProfile> captor =
+                ArgumentCaptor.forClass(UserProfile.class);
+        verify(profileRepository).saveAndFlush(captor.capture());
+        UserProfile saved = captor.getValue();
+        assertTrue(saved.isMapVisible());
+        assertEquals(19.75, saved.getPublicLatitude());
+        assertEquals(75.71, saved.getPublicLongitude());
+        assertEquals(PublicMapLocationLevel.STATE, saved.getPublicLocationLevel());
+        assertEquals(NOW, saved.getPublicLocationResolvedAt());
+        // Private coordinates remain independent and untouched here.
+        assertEquals(null, saved.getLatitude());
+        assertEquals(null, saved.getLongitude());
+    }
+
+    @Test
+    void disablingMapVisibilityClearsPreviouslyStoredPublicCoordinates() {
+        User user = user(AccountType.TRAINER);
+        when(sessionService.resolveVerifiedUser(any())).thenReturn(user);
+        UserProfile existing = new UserProfile();
+        existing.setId(UUID.randomUUID());
+        existing.setUser(user);
+        existing.setCreatedAt(NOW.minusSeconds(3600));
+        existing.setUpdatedAt(NOW.minusSeconds(3600));
+        existing.setProfileCompleted(true);
+        existing.setCompletedAt(NOW.minusSeconds(3600));
+        existing.setMapVisible(true);
+        existing.setPublicLatitude(19.75);
+        existing.setPublicLongitude(75.71);
+        existing.setPublicLocationLevel(PublicMapLocationLevel.STATE);
+        existing.setPublicLocationResolvedAt(NOW.minusSeconds(3600));
+        when(profileRepository.findByUserIdForUpdate(user.getId()))
+                .thenReturn(Optional.of(existing));
+        when(profileRepository.saveAndFlush(any()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        ProfileResponse response = service.upsertMyProfile(
+                authentication(user),
+                trainerRequest().mapVisible(false).build()
+        );
+
+        assertFalse(response.mapVisible());
+        assertEquals(null, existing.getPublicLatitude());
+        assertEquals(null, existing.getPublicLongitude());
+        assertEquals(null, existing.getPublicLocationLevel());
+        assertEquals(null, existing.getPublicLocationResolvedAt());
+    }
+
+    @Test
+    void unresolvedPublicLocationLeavesOptedInProfileWithoutCoordinates() {
+        User user = user(AccountType.TRAINER);
+        stubCreate(user);
+        when(publicMapLocationResolver.resolve("India", null)).thenReturn(null);
+        ProfileUpdateRequest request = trainerRequest()
+                .mapVisible(true)
+                .build();
+
+        service.upsertMyProfile(authentication(user), request);
+
+        ArgumentCaptor<UserProfile> captor =
+                ArgumentCaptor.forClass(UserProfile.class);
+        verify(profileRepository).saveAndFlush(captor.capture());
+        assertTrue(captor.getValue().isMapVisible());
+        assertEquals(null, captor.getValue().getPublicLatitude());
+        assertEquals(null, captor.getValue().getPublicLongitude());
     }
 
     private void stubCreate(User user) {

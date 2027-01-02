@@ -1,5 +1,11 @@
 # GEOSPATIALS Hybrid Community Map — Phase 0 Decision Report
 
+> **Superseding note (2027-01-02):** The `/map` route now uses the V2 Google
+> Maps public discovery experience documented in
+> [V2_PUBLIC_MAP.md](./V2_PUBLIC_MAP.md). MapLibre, `VITE_MAP_STYLE_URL`, and
+> the aggregate-only `/map` UI described below are historical; legacy
+> `/api/v1/map/**` aggregate endpoints remain for compatibility.
+
 > **Implementation update (2026-12-16):** This report is retained as the
 > historical Phase 0 decision record. It described the repository before
 > implementation. The country/state-only scope, canonical geography, consent

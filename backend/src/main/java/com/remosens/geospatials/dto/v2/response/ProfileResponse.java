@@ -34,6 +34,7 @@ public record ProfileResponse(
 
         Boolean consentToContact,
         Boolean notifyOnLaunch,
+        boolean mapVisible,
         Set<Technology> technologies,
         LocationResponse location,
 

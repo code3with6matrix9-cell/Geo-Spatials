@@ -13,11 +13,11 @@ npm ci
 npm run dev
 ```
 
-The frontend defaults to `http://localhost:8080` for local API calls and uses `VITE_MAP_STYLE_URL` for the map style. See the [Configuration Guide](../docs/CONFIGURATION.md) for development, test, and production settings.
+The frontend defaults to `http://localhost:8080` for local API calls. The `/map` Google Maps discovery page requires a browser-visible Google Maps JavaScript API key in `VITE_GOOGLE_MAPS_API_KEY` (see `frontend/.env.example`); when it is missing, the map shows a configuration error instead of crashing. See the [Configuration Guide](../docs/CONFIGURATION.md) and [V2 Public Discovery Map](../docs/V2_PUBLIC_MAP.md) for development, Google Cloud key restrictions, privacy, and production settings.
 
 ## Production build
 
-Dokploy builds this directory using `Dockerfile`. Set the build argument `VITE_API_BASE_URL` to the public backend origin and `VITE_MAP_STYLE_URL` to the approved map style; Vite embeds these values into the compiled frontend at build time, so changing either requires a rebuild.
+Dokploy builds this directory using `Dockerfile`. Set the build argument `VITE_API_BASE_URL` to the public backend origin and `VITE_GOOGLE_MAPS_API_KEY` to the restricted browser key for Maps JavaScript API. Vite embeds these values into the compiled frontend at build time, so changing either requires a rebuild. Restrict the key in Google Cloud by HTTP referrer and API scope; it is intentionally never read by the backend.
 
 ## Gallery and admin uploads
 

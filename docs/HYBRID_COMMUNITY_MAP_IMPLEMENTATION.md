@@ -1,5 +1,13 @@
 # GEOSPATIALS Hybrid Community Map — As-Built Implementation Record
 
+> **Current-status note:** This document is retained as the historical record
+> for the legacy aggregate-only map implementation. The `/map` route now uses
+> the V2 Google Maps public discovery experience documented in
+> [V2_PUBLIC_MAP.md](./V2_PUBLIC_MAP.md); `VITE_MAP_STYLE_URL` and MapLibre
+> references below are historical and not current frontend configuration.
+> Legacy `/api/v1/map/**` aggregate endpoints remain in the backend for
+> compatibility.
+
 Status: **IMPLEMENTED IN THE WORKING TREE — NOT PRODUCTION-READY**
 Date: 2026-12-16
 Scope: country and state/UT aggregate distribution only.

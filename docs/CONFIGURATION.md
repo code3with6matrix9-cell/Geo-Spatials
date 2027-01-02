@@ -11,7 +11,7 @@ This guide separates development, testing, and production configuration. It docu
 | `backend/src/test/resources/application-test.yml` | Backend test profile (`SPRING_PROFILES_ACTIVE=test`) | Supplies synthetic non-production admin/test values and a deterministic test-only OTP HMAC secret. The outbox scheduler is disabled during tests. Testcontainers integration/migration tests supply their own disposable datasource dynamically; no production database is used. |
 | `docker-compose.yml` | Local development database | Starts a local PostgreSQL 18 container with local-only development credentials. The backend does not automatically inherit these values; set matching `DB_*` environment variables explicitly. Not production configuration. |
 | `.env.example` | Deployment template | Lists backend/deployment variable names with placeholder values. Replace placeholders in the platform environment/secret settings; never commit the resulting `.env`. |
-| `frontend/.env.example` | Local frontend development | Example local values for `VITE_API_BASE_URL` and `VITE_MAP_STYLE_URL`. Copy to gitignored `frontend/.env` only when overriding the defaults. Production values are Docker build arguments. |
+| `frontend/.env.example` | Local frontend development | Example local values for `VITE_API_BASE_URL` and the browser-visible `VITE_GOOGLE_MAPS_API_KEY` (blank placeholder). Copy to gitignored `frontend/.env` and supply a restricted key; production values are Docker build arguments. |
 
 ### Production fail-closed validation
 
@@ -46,12 +46,15 @@ The primary `application.yml` is used without activating a profile. Its `${DB_UR
 
 ```bash
 cd frontend
-cp .env.example .env   # optional; local defaults work without it
+cp .env.example .env   # set VITE_GOOGLE_MAPS_API_KEY for the Google Map
 npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173/map`.
+Open `http://localhost:5173/map`. Without `VITE_GOOGLE_MAPS_API_KEY`, the rest
+of the page loads and the map area shows a clear configuration error rather
+than crashing. See [V2 Public Discovery Map](./V2_PUBLIC_MAP.md) for Google
+Cloud key restrictions and privacy behavior.
 
 ## Testing
 
@@ -85,9 +88,18 @@ Do not run frontend tests or builds with missing `node_modules` and report them 
 - Keep `CONSENT_EMAIL_ENABLED=false` unless an approved SMTP provider is configured; keep `CONSENT_ALLOW_MANUAL_DELIVERY=false` in production.
 - Mount persistent upload storage at `STORAGE_LOCATION` (default `/app/uploads`). The map cache and IP rate limiter are in-memory and single-instance only.
 - Keep `APP_EMAIL_V2_ENABLED=false` until approved Gmail SMTP credentials are configured. This is the default and safe for disabled operation; see [V2 email verification configuration](#v2-email-verification-configuration) for exact disabled, secret, TLS, outbox, and rate-limit behavior.
-- Flyway V7 creates the V2 identity and email-verification tables/indexes and V8 adds the durable email outbox table/constraints without `IF NOT EXISTS`; an incompatible pre-existing table or index with the same name makes migration fail rather than silently bypassing required constraints. Rehearse migrations on a disposable PostgreSQL database before deployment; do not run migrations against production as part of tests. Do not modify V2–V6 migrations.
-- If multiple application instances run, configure a shared edge/WAF or distributed rate limiter; in-process verification counters are per instance. The outbox uses conditional row claiming so workers can run across instances safely, but delivery retries are at-least-once under crash/claim-recovery conditions.
-- See [HYBRID_COMMUNITY_MAP_IMPLEMENTATION.md](./HYBRID_COMMUNITY_MAP_IMPLEMENTATION.md) Sections 12–13 for the variable reference, deployment notes, and rollback guidance.
+- Flyway V7 creates the V2 identity and email-verification tables/indexes, V8 adds the durable email outbox table/constraints, V9 adds V2 profiles, and V10 adds additive public-map visibility/approximation columns, constraints, and partial indexes to `user_profiles`; an incompatible pre-existing table or index with the same name makes migration fail rather than silently bypassing required constraints. Rehearse migrations on a disposable PostgreSQL database before deployment; do not run migrations against production as part of tests. Do not modify existing migrations.
+- If multiple application instances run, configure a shared edge/WAF or distributed rate limiter; in-process verification and public-map rate-limit counters are per instance. The public-map rate limit environment variables apply to legacy aggregate reads and the V2 public map endpoints. The outbox uses conditional row claiming so workers can run across instances safely, but delivery retries are at-least-once under crash/claim-recovery conditions.
+- Build the frontend with a browser-visible `VITE_GOOGLE_MAPS_API_KEY` restricted in Google Cloud to Maps JavaScript API and the appropriate HTTP referrers, with billing/quota configured. The key is never read by the backend. Missing keys show a map configuration error; keys rejected by Google show an unavailable state.
+- See [V2_PUBLIC_MAP.md](./V2_PUBLIC_MAP.md) for the V2 discovery map and [HYBRID_COMMUNITY_MAP_IMPLEMENTATION.md](./HYBRID_COMMUNITY_MAP_IMPLEMENTATION.md) Sections 12–13 for the legacy aggregate map variable reference, deployment notes, and rollback guidance.
+
+## V2 public discovery map configuration
+
+- **Frontend build key:** `VITE_GOOGLE_MAPS_API_KEY` is read only by `frontend/src/config/googleMaps.js` via `import.meta.env`. Vite embeds it at build time; supply it in local `frontend/.env`, as the `frontend/Dockerfile` build argument, or in the deployment platform's frontend build settings. Changing it requires a frontend rebuild.
+- **Key restrictions:** Enable Maps JavaScript API and billing in Google Cloud, restrict the key to Maps JavaScript API only, and add HTTP referrer restrictions for the exact frontend origins. This is a browser-visible public key, not a backend secret; never commit a real value or reuse a server key.
+- **Missing/rejected key behavior:** With no key, the map panel shows `<MapConfigurationError>` naming `VITE_GOOGLE_MAPS_API_KEY` while the rest of the map page still renders. If Google rejects initialization, the map shows an unavailable state with remediation guidance.
+- **Backend:** No Google Maps key or additional map-api secret is needed in backend runtime configuration. The V2 public endpoints use the existing `MAP_RATE_LIMIT_PER_MINUTE`, `MAP_RATE_LIMIT_PER_HOUR`, `MAP_TRUSTED_PROXIES`, and in-memory limiter settings described below.
+- **Privacy/eligibility:** Only verified, profile-complete V2 accounts whose owners explicitly enable the separate `mapVisible` profile setting and whose state/country approximation resolves to a valid canonical representative point are exposed. Public coordinates are backend-derived at profile save and never use private exact coordinates. See [V2_PUBLIC_MAP.md](./V2_PUBLIC_MAP.md).
 
 ## V2 email verification configuration
 
@@ -154,11 +166,12 @@ These counters are per application instance only. In a multi-instance deployment
 
 ### Frontend
 
-`VITE_API_BASE_URL`, `VITE_MAP_STYLE_URL`.
+`VITE_API_BASE_URL`, `VITE_GOOGLE_MAPS_API_KEY`.
 
 ## Migration and deployment notes
 
 - Flyway V8 (`V8__create_email_delivery_outbox.sql`) is additive and creates `email_delivery_outbox` with a unique token link, status/attempt constraints, and due/token indexes. Existing V2–V7 migrations and legacy tables are untouched.
 - The outbox and new entity mapping require V8 before starting the updated backend with `DDL_AUTO=validate`.
 - Deploying this version changes the registration success response from `201` with user data to `202` with generic `null` data, changes resend wording to conditional future delivery, and changes the HMAC key interpretation as noted above. Update clients and operational runbooks accordingly.
+- Flyway V10 (`V10__add_v2_public_map_visibility.sql`) is additive to V2 `user_profiles`: it adds `map_visible` (default false), a backfilled unique opaque `public_id`, nullable public approximation coordinates/level/resolved-at fields, validation constraints, and partial indexes. It does not modify earlier migrations or legacy tables. Profiles stay hidden until the owner opts in and a valid canonical state/country approximation is persisted; deploy the backend with V10 applied before serving the updated profile/map code with `DDL_AUTO=validate`.
 - `docker-compose.yml` remains local-development-only. Its known database defaults are accepted by the default configuration only for a parsed loopback JDBC URL; known defaults remain rejected for non-loopback database URLs.
