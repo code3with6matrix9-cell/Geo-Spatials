@@ -7,12 +7,14 @@ describe("matchRoute", () => {
     expect(matchRoute("/gallery")).toEqual({ name: "gallery" });
     expect(matchRoute("/map")).toEqual({ name: "map" });
     expect(matchRoute("/admin/upload")).toEqual({ name: "admin-upload" });
+    expect(matchRoute("/profile/complete")).toEqual({ name: "profile-complete" });
   });
 
   it("ignores a trailing slash", () => {
     expect(matchRoute("/gallery/")).toEqual({ name: "gallery" });
     expect(matchRoute("/map/")).toEqual({ name: "map" });
     expect(matchRoute("/admin/upload/")).toEqual({ name: "admin-upload" });
+    expect(matchRoute("/profile/complete/")).toEqual({ name: "profile-complete" });
   });
 
   it("matches gallery event slugs and decodes them", () => {

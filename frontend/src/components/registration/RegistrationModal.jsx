@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useOptionalRoute } from "../../lib/router.jsx";
 import {
   registerUser,
   resendOtp,
   withNetworkError,
 } from "../../services/registrationService";
+import { refreshCsrfToken } from "../../services/profileService";
 import AccountSelection from "./AccountSelection";
 import InitialRegistrationForm from "./InitialRegistrationForm";
 import { OTPVerification } from "./OTPVerification";
@@ -16,7 +18,8 @@ import { OTPVerification } from "./OTPVerification";
  *   2. Initial form: Full Name, Email, Password, Mobile Number
  *   3. POST /api/v2/registrations -> HTTP 202 Accepted (data may be null)
  *   4. OTP verification -> POST /api/v2/email-verification/verify
- *   5. Success: "Email verified successfully."
+ *   5. Authenticated session established; refresh CSRF and continue to
+ *      /profile/complete for profile completion.
  *
  * Account types map exactly to the V2 AccountType enum:
  *   LEARNER, TRAINER, PARTNER, ACADEMIA
@@ -76,6 +79,8 @@ function describeRegistrationError(result) {
 }
 
 export default function RegistrationModal() {
+  const router = useOptionalRoute();
+  const navigate = router?.navigate;
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState("select-account");
   const [accountType, setAccountType] = useState(null);
@@ -223,15 +228,30 @@ export default function RegistrationModal() {
     } else if (step === "register") {
       setAccountType(null);
       setStep("select-account");
-    } else if (step === "success") {
-      closeModal();
     }
   };
 
-  const handleVerifySuccess = () => {
+  const handleVerifySuccess = async () => {
     setError("");
     setSuccess("Email verified successfully.");
-    setStep("success");
+
+    // The backend rotates the session + CSRF token during OTP verification.
+    // Capture the new CSRF token before showing the profile page; the profile
+    // page can bootstrap a fresh token later if this refresh is interrupted.
+    try {
+      await refreshCsrfToken();
+    } catch {
+      // Do not block navigation; the profile page retries CSRF bootstrap.
+    }
+
+    if (typeof navigate === "function") {
+      closeModal();
+      navigate("/profile/complete");
+    } else if (typeof window !== "undefined") {
+      closeModal();
+      window.history.pushState({}, "", "/profile/complete");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
   };
 
   const handleResend = useCallback(async (targetEmail) => {
@@ -250,9 +270,6 @@ export default function RegistrationModal() {
   } else if (step === "verify") {
     title = "Verify your email";
     subtitle = "Enter the six-digit code to verify your email address.";
-  } else if (step === "success") {
-    title = "Email verified";
-    subtitle = "Your email address has been verified successfully.";
   }
 
   return (
@@ -307,7 +324,7 @@ export default function RegistrationModal() {
             </div>
           )}
 
-          {success && step !== "success" && (
+          {success && (
             <div className="reg-notice" role="status">
               {success}
             </div>
@@ -333,18 +350,6 @@ export default function RegistrationModal() {
               onResend={handleResend}
               onBack={handleBack}
             />
-          )}
-
-          {step === "success" && (
-            <div className="reg-done">
-              <span className="done-check">✓</span>
-              <p className="reg-done-lead">
-                {success || "Email verified successfully."}
-              </p>
-              <button className="btn sm" type="button" onClick={closeModal}>
-                Done
-              </button>
-            </div>
           )}
         </div>
       </section>

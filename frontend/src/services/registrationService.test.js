@@ -53,6 +53,7 @@ describe("registrationService V2 contracts", () => {
     const [url, init] = fetch.mock.calls[0];
     expect(url).toBe(`${BASE}/registrations`);
     expect(init.method).toBe("POST");
+    expect(init.credentials).toBe("include");
     expect(init.headers).toMatchObject({
       Accept: "application/json",
       "Content-Type": "application/json",

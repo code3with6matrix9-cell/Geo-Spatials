@@ -118,6 +118,11 @@ export function useRoute() {
   return context;
 }
 
+/** Like useRoute, but returns null when rendered outside a RouterProvider. */
+export function useOptionalRoute() {
+  return useContext(RouterContext);
+}
+
 /** Match a pathname against the routes this site serves. */
 export function matchRoute(pathname) {
   const path = pathname.replace(/\/+$/, "") || "/";
@@ -129,6 +134,7 @@ export function matchRoute(pathname) {
   if (path === "/gallery") return { name: "gallery" };
   if (path === "/map") return { name: "map" };
   if (path === "/admin/upload") return { name: "admin-upload" };
+  if (path === "/profile/complete") return { name: "profile-complete" };
 
   const eventMatch = path.match(/^\/gallery\/([^/]+)$/);
   if (eventMatch) {

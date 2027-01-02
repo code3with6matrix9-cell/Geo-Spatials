@@ -32,6 +32,12 @@ const VERIFIED_BODY = {
 const RESEND_GENERIC_MESSAGE =
   "If an account with this email requires verification, a new verification code will be sent.";
 
+const CSRF_BODY = {
+  headerName: "X-CSRF-TOKEN",
+  parameterName: "_csrf",
+  token: "csrf-token-after-verify",
+};
+
 function renderWithTrigger({ role, label = "Open registration" } = {}) {
   render(
     <>
@@ -98,6 +104,7 @@ describe("V2 registration flow", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    window.history.replaceState({}, "", "/");
   });
 
   it("renders the four required account choices with the exact V2 enum keys", async () => {
@@ -253,11 +260,12 @@ describe("V2 registration flow", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("accepts HTTP 202 with data:null, shows OTP guidance, and verifies the OTP", async () => {
+  it("accepts HTTP 202 with data:null, verifies the OTP, refreshes CSRF, and navigates to profile completion", async () => {
     const user = userEvent.setup();
     fetch
       .mockResolvedValueOnce(jsonResponse(ACCEPTED_BODY, { status: 202 }))
-      .mockResolvedValueOnce(jsonResponse(VERIFIED_BODY, { status: 200 }));
+      .mockResolvedValueOnce(jsonResponse(VERIFIED_BODY, { status: 200 }))
+      .mockResolvedValueOnce(jsonResponse(CSRF_BODY, { status: 200 }));
 
     await openRegistration(user, "Learner");
     await fillForm(user);
@@ -275,21 +283,25 @@ describe("V2 registration flow", () => {
     await enterOtp(user, "123456");
     await user.click(screen.getByRole("button", { name: "Verify OTP" }));
 
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
     const [verifyUrl, verifyInit] = fetch.mock.calls[1];
     expect(verifyUrl).toBe(`${API}/email-verification/verify`);
     expect(verifyInit.method).toBe("POST");
+    expect(verifyInit.credentials).toBe("include");
     expect(JSON.parse(verifyInit.body)).toEqual({
       email: "person@example.com",
       otp: "123456",
     });
 
-    expect(
-      await screen.findByText("Email verified successfully."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Email verified" }),
-    ).toBeInTheDocument();
+    const [csrfUrl, csrfInit] = fetch.mock.calls[2];
+    expect(csrfUrl).toBe(`${API}/auth/csrf`);
+    expect(csrfInit.method).toBe("GET");
+    expect(csrfInit.credentials).toBe("include");
+
+    await waitFor(() =>
+      expect(window.location.pathname).toBe("/profile/complete"),
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("prevents duplicate registration submissions while a request is in flight", async () => {
@@ -603,7 +615,7 @@ describe("V2 registration flow", () => {
     );
   });
 
-  it("uses only V2 registration, verification, and resend endpoints during the full flow", async () => {
+  it("uses only V2 registration, verification, resend, and CSRF endpoints during the full flow", async () => {
     const user = userEvent.setup();
     fetch
       .mockResolvedValueOnce(jsonResponse(ACCEPTED_BODY, { status: 202 }))
@@ -614,7 +626,8 @@ describe("V2 registration flow", () => {
           data: { email: "person@example.com", emailVerified: false },
         }),
       )
-      .mockResolvedValueOnce(jsonResponse(VERIFIED_BODY, { status: 200 }));
+      .mockResolvedValueOnce(jsonResponse(VERIFIED_BODY, { status: 200 }))
+      .mockResolvedValueOnce(jsonResponse(CSRF_BODY, { status: 200 }));
 
     await advanceToOtp(user);
     await user.click(screen.getByRole("button", { name: "Resend OTP" }));
@@ -622,13 +635,17 @@ describe("V2 registration flow", () => {
 
     await enterOtp(user, "123456");
     await user.click(screen.getByRole("button", { name: "Verify OTP" }));
-    await screen.findByText("Email verified successfully.");
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+    await waitFor(() =>
+      expect(window.location.pathname).toBe("/profile/complete"),
+    );
 
     const urls = fetch.mock.calls.map(([url]) => url);
     expect(urls).toEqual([
       `${API}/registrations`,
       `${API}/email-verification/resend`,
       `${API}/email-verification/verify`,
+      `${API}/auth/csrf`,
     ]);
     for (const url of urls) {
       expect(url).toMatch(/\/api\/v2\//);

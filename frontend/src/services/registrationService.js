@@ -47,7 +47,7 @@ async function request(path, init = {}) {
 
   let response;
   try {
-    response = await fetch(url, { ...init, headers });
+    response = await fetch(url, { ...init, headers, credentials: "include" });
   } catch (cause) {
     const error = new Error(NETWORK_ERROR_MESSAGE);
     error.status = null;

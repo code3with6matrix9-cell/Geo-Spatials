@@ -9,6 +9,7 @@ import GalleryPage from "./pages/GalleryPage.jsx";
 import EventGalleryPage from "./pages/EventGalleryPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import AdminUploadPage from "./pages/AdminUploadPage.jsx";
+import ProfileCompletionPage from "./pages/ProfileCompletionPage.jsx";
 import RegistrationModal from "./components/registration/RegistrationModal";
 import "./style.css";
 import "./institutionPackage.css";
@@ -17,6 +18,7 @@ import "./registrationSection.css";
 import "./gallery.css";
 import "./admin-upload.css";
 import "./map.css";
+import "./profile.css";
 
 const MapPage = lazy(() => import("./pages/MapPage.jsx"));
 
@@ -117,6 +119,7 @@ function Site() {
       contact: "GEOSPATIALS | Contact",
       gallery: "GEOSPATIALS | Gallery",
       map: "GEOSPATIALS | Community Map",
+      "profile-complete": "GEOSPATIALS | Complete Profile",
     };
     if (titles[route.name]) document.title = titles[route.name];
 
@@ -140,7 +143,7 @@ function Site() {
   return (
     <>
       <CurvedMenu />
-      {["home", "technologies", "academia", "contact", "not-found", "admin-upload"].includes(route.name) && (
+      {["home", "technologies", "academia", "contact", "not-found", "admin-upload", "profile-complete"].includes(route.name) && (
         <div className="aur" aria-hidden="true">
           <i />
           <i />
@@ -167,6 +170,7 @@ function Site() {
         </Suspense>
       )}
       {route.name === "admin-upload" && <AdminUploadPage />}
+      {route.name === "profile-complete" && <ProfileCompletionPage />}
       {route.name === "not-found" && <NotFoundPage />}
       <div id="legacy-runtime-fallbacks" hidden>
         <span id="yr" />
