@@ -2,6 +2,7 @@ package com.remosens.geospatials.controller.v2;
 
 import com.remosens.geospatials.service.v2.EmailVerificationService;
 import com.remosens.geospatials.service.v2.RegistrationService;
+import com.remosens.geospatials.service.v2.V2SessionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -27,7 +28,8 @@ class V2FrameworkErrorHandlingTest {
                                 mock(RegistrationService.class)
                         ),
                         new EmailVerificationController(
-                                mock(EmailVerificationService.class)
+                                mock(EmailVerificationService.class),
+                                mock(V2SessionService.class)
                         )
                 )
                 .setControllerAdvice(

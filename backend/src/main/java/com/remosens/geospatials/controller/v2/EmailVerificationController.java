@@ -6,7 +6,9 @@ import com.remosens.geospatials.dto.v2.response.VerificationResponse;
 import com.remosens.geospatials.response.ApiResponse;
 import com.remosens.geospatials.response.ApiResponseBuilder;
 import com.remosens.geospatials.service.v2.EmailVerificationService;
+import com.remosens.geospatials.service.v2.V2SessionService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -25,18 +27,28 @@ import java.util.List;
 public class EmailVerificationController {
 
     private final EmailVerificationService emailVerificationService;
+    private final V2SessionService sessionService;
 
     @PostMapping("/verify")
     public ResponseEntity<ApiResponse<VerificationResponse>> verifyEmail(
-            @Valid @RequestBody EmailVerificationRequest request
+            @Valid @RequestBody EmailVerificationRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse
     ) {
-        VerificationResponse response =
+        VerificationResponse result =
                 emailVerificationService.verifyEmail(request);
+
+        // Establish authenticated V2 session only after verification succeeds.
+        sessionService.establishSessionForVerifiedEmail(
+                result.email(),
+                httpRequest,
+                httpResponse
+        );
 
         return ResponseEntity.ok(
                 ApiResponseBuilder.success(
                         "Email verified successfully",
-                        response
+                        result
                 )
         );
     }

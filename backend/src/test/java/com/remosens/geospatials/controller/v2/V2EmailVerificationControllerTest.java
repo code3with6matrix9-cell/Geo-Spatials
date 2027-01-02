@@ -5,6 +5,7 @@ import com.remosens.geospatials.dto.v2.request.ResendVerificationRequest;
 import com.remosens.geospatials.dto.v2.response.VerificationResponse;
 import com.remosens.geospatials.exception.v2.EmailDeliveryException;
 import com.remosens.geospatials.service.v2.EmailVerificationService;
+import com.remosens.geospatials.service.v2.V2SessionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -15,7 +16,9 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -26,13 +29,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class V2EmailVerificationControllerTest {
 
     private EmailVerificationService service;
+    private V2SessionService sessionService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         service = mock(EmailVerificationService.class);
+        sessionService = mock(V2SessionService.class);
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new EmailVerificationController(service))
+                .standaloneSetup(new EmailVerificationController(service, sessionService))
                 .setControllerAdvice(
                         new com.remosens.geospatials.exception.GlobalExceptionHandler(),
                         new com.remosens.geospatials.exception.v2.GlobalExceptionHandler()
@@ -68,6 +73,12 @@ class V2EmailVerificationControllerTest {
                 .andExpect(jsonPath("$.data.otp").doesNotExist())
                 .andExpect(jsonPath("$.data.tokenHash").doesNotExist())
                 .andExpect(jsonPath("$.timestamp").exists());
+
+        verify(sessionService).establishSessionForVerifiedEmail(
+                eq("person@example.com"),
+                any(),
+                any()
+        );
     }
 
     @Test
@@ -147,6 +158,8 @@ class V2EmailVerificationControllerTest {
                         "The request contains invalid data. Please check your input."
                 ))
                 .andExpect(content().string(not(containsString(sensitive))));
+
+        verifyNoInteractions(sessionService);
     }
 
     @Test

@@ -49,6 +49,40 @@ public class GlobalExceptionHandler {
             "Send the request as JSON.";
     private static final String UNEXPECTED_MESSAGE =
             "An unexpected error occurred";
+    private static final String UNAUTHORIZED_MESSAGE =
+            "Authentication is required.";
+    private static final String FORBIDDEN_MESSAGE =
+            "You are not authorized to access this resource.";
+
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnauthorized(
+            UnauthorizedException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(ApiResponseBuilder.failure(UNAUTHORIZED_MESSAGE));
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<ApiResponse<Void>> handleForbidden(
+            ForbiddenException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.FORBIDDEN)
+                .body(ApiResponseBuilder.failure(FORBIDDEN_MESSAGE));
+    }
+
+    @ExceptionHandler(ProfileValidationException.class)
+    public ResponseEntity<ApiResponse<Map<String, String>>> handleProfileValidation(
+            ProfileValidationException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponseBuilder.failure(
+                        "Validation failed",
+                        exception.getErrors()
+                ));
+    }
 
     @ExceptionHandler(EmailDeliveryException.class)
     public ResponseEntity<ApiResponse<Void>> handleEmailDelivery(

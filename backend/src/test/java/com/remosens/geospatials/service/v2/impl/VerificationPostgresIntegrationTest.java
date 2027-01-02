@@ -117,13 +117,14 @@ class VerificationPostgresIntegrationTest {
 
     @BeforeEach
     void resetV2Tables() {
+        jdbcTemplate.execute("delete from user_profiles");
         jdbcTemplate.execute("delete from email_delivery_outbox");
         jdbcTemplate.execute("delete from email_verification_tokens");
         jdbcTemplate.execute("delete from users");
     }
 
     @Test
-    void freshFlywayThroughV8ValidatesWithHibernateAndRequiredConstraints() {
+    void freshFlywayThroughV9ValidatesWithHibernateAndRequiredConstraints() {
         assertNotNull(entityManagerFactory);
         Integer latestVersion = jdbcTemplate.queryForObject(
                 "select max(cast(version as integer)) "
@@ -131,7 +132,7 @@ class VerificationPostgresIntegrationTest {
                         + "where success = true and version is not null",
                 Integer.class
         );
-        assertEquals(8, latestVersion);
+        assertEquals(9, latestVersion);
         assertTrue(tableExists("email_delivery_outbox"));
         assertTrue(indexExists("uk_email_delivery_outbox_token"));
         assertTrue(indexExists("idx_email_delivery_outbox_due"));

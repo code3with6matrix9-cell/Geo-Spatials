@@ -72,7 +72,8 @@ class MapConsentUpgradeMigrationTest {
             assertTrue(tableExists(connection, "gallery_files"));
             assertTrue(tableExists(connection, "users"));
             assertTrue(tableExists(connection, "email_delivery_outbox"));
-            assertEquals(8, latestVersion(connection));
+            assertTrue(tableExists(connection, "user_profiles"));
+            assertEquals(9, latestVersion(connection));
             assertConsentDataPreserved(connection, consentId, ownerId);
             assertTokenDataPreserved(connection, tokenId, ownerId);
             assertLocationDataPreserved(connection, locationId, ownerId);
