@@ -97,7 +97,7 @@ class VerificationPostgresIntegrationTest {
         registry.add("app.security.admin.password", () -> TEST_ADMIN_PASSWORD);
         registry.add("app.email.v2.enabled", () -> "false");
         registry.add("app.email.v2.outbox.scheduler-enabled", () -> "false");
-        registry.add("app.verification.otp-hmac-secret", () -> TEST_OTP_SECRET);
+        registry.add("app.verification.otp-hash-secret", () -> TEST_OTP_SECRET);
     }
 
     @Autowired

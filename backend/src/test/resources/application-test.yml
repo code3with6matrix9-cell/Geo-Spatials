@@ -14,4 +14,4 @@ app:
         poll-interval-ms: ${APP_EMAIL_V2_OUTBOX_POLL_INTERVAL_MS:60000}
   verification:
     # Base64 of 32 deterministic test bytes (00..1f); never reuse outside tests.
-    otp-hmac-secret: ${APP_VERIFICATION_OTP_HMAC_SECRET:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}
+    otp-hash-secret: ${APP_VERIFICATION_OTP_HMAC_SECRET:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}

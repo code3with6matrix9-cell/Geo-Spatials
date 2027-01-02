@@ -39,9 +39,6 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 30s
 
-  profiles:
-    active: ${SPRING_PROFILES_ACTIVE:dev}
-
 # ==========================================================
 # SERVER CONFIGURATION
 # ==========================================================
@@ -159,7 +156,7 @@ app:
   # --------------------------------------------------------
 
   verification:
-    otp-hmac-secret: ${APP_VERIFICATION_OTP_HMAC_SECRET:HMAC_SECRET}
+    otp-hash-secret: ${APP_VERIFICATION_OTP_HMAC_SECRET:}
 
     rate-limit:
       registration-per-minute: ${APP_VERIFICATION_RATE_LIMIT_REGISTRATION_PER_MINUTE:10}
